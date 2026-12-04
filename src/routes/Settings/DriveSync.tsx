@@ -9,12 +9,14 @@ import { leseBackup, backupFrage } from '../../data/backup';
 import Tour, { tourenZuruecksetzen, TourKnopf, type TourSchritt } from '../../components/Tour';
 
 const TOUR_EINSTELLUNGEN: TourSchritt[] = [
-  { ziel: 'sync-onedrive', titel: 'OneDrive (Schulkonto)', text: 'Einmal mit dem Schulkonto verbinden, dann gleicht jedes Gerät von selbst ab: Handy, PC, iPad. Die Noten liegen als eine Datei im Ordner „Apps“ deines OneDrive.' },
+  ...(__MARKE_KONFIG__.sync === 'onedrive' ? [{ ziel: 'sync-onedrive', titel: 'OneDrive (Schulkonto)', text: 'Einmal mit dem Schulkonto verbinden, dann gleicht jedes Gerät von selbst ab: Handy, PC, iPad. Die Noten liegen als eine Datei im Ordner „Apps“ deines OneDrive.' }] : []),
   { ziel: 'gewichtung-zeugnis', titel: 'Zeugnisnote', text: 'Wie stark SoMi und Klausuren in der Zeugnisnote zählen, für alle Klassen. Die Gewichtung innerhalb der SoMi stellst du je Klasse ein.' },
   { ziel: 'backup', titel: 'Backup', text: 'Alle Daten als Datei sichern oder auf einem neuen Gerät einspielen. Die Datei enthält Namen und Noten, also sicher aufbewahren.' },
   { ziel: 'einfuehrung', titel: 'Einführung', text: 'Die Erklärungen auf allen Seiten noch einmal anzeigen.' },
 ];
 import Info, { TEXT_ZEUGNISNOTE } from '../../components/Info';
+import Sicherung from '../../components/Sicherung';
+import Rechtliches from '../../components/Rechtliches';
 import { anmelden as onedriveAnmelden, ONEDRIVE_EINGERICHTET } from '../../data/onedriveSync';
 
 export default function DriveSyncSettings() {
@@ -124,6 +126,7 @@ export default function DriveSyncSettings() {
           </div>
         </div>
 
+        {__MARKE_KONFIG__.sync === null ? <Sicherung /> : (
         <div className="p-5 bg-white/60 rounded-2xl border border-stone-200/60" data-tour="backup">
           <div className="text-sm font-medium text-stone-800 mb-1">Backup</div>
           <p className="text-xs text-stone-500 mb-3">Sichert alle Daten als Datei, unabhängig vom Abgleich. Das Backup enthält Schülernamen und Noten, bitte sicher aufbewahren.</p>
@@ -141,6 +144,7 @@ export default function DriveSyncSettings() {
           </div>
           {backupMsg && <p className="text-xs text-stone-500 mt-2">{backupMsg}</p>}
         </div>
+        )}
 
         <div className="p-5 bg-white/60 rounded-2xl border border-stone-200/60" data-tour="einfuehrung">
           <div className="text-sm font-medium text-stone-800 mb-1">Einführung</div>
@@ -154,8 +158,10 @@ export default function DriveSyncSettings() {
           <div className="text-xs text-stone-500 space-y-1">
             <p>{__MARKE__ === 'ef' ? 'Feierabend-Notenbuch · von Endlich Feierabend' : 'Feierabend-Notenbuch · LFS Mülhausen'}</p>
             <p>Daten werden lokal im Browser (IndexedDB) gespeichert.</p>
-            <p>Mit OneDrive (Schulkonto) werden alle Geräte abgeglichen.</p>
+            <p>{__MARKE_KONFIG__.sync === 'onedrive' ? 'Mit OneDrive (Schulkonto) werden alle Geräte abgeglichen.'
+              : 'Es gibt keinen Abgleich über einen Server: Für ein anderes Gerät nimm die Sicherung als Datei.'}</p>
           </div>
+          {__MARKE__ === 'ef' && <Rechtliches />}
         </div>
       </div>
     </div>

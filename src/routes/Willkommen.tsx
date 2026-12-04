@@ -77,7 +77,9 @@ export default function Willkommen() {
           className="w-full mt-4 py-3 bg-stone-800 text-stone-50 rounded-xl font-medium min-h-[48px]">
           {name.trim() ? 'Weiter' : 'Ohne Namen weiter'}
         </button>
-        <p className="text-xs text-stone-400 mt-4">Alles bleibt auf deinem Gerät, solange du keinen Abgleich (OneDrive) einrichtest.</p>
+        <p className="text-xs text-stone-400 mt-4">{ONEDRIVE_EINGERICHTET
+          ? 'Alles bleibt auf deinem Gerät, solange du keinen Abgleich (OneDrive) einrichtest.'
+          : 'Alles bleibt in diesem Browser. Für ein anderes Gerät gibt es die Sicherung als Datei (Einstellungen).'}</p>
         {iosImBrowser && (
           <div className="mt-5 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-sm text-amber-900">
             <b>Tipp fürs iPhone und iPad:</b> Erst als App installieren, dann einrichten. Die App auf dem Home-Bildschirm
@@ -141,7 +143,8 @@ export default function Willkommen() {
               onClick={async () => { await saveData({ settings: { ...settings, lehrerName: name.trim() || settings.lehrerName } }); onedriveAnmelden(false); }} />
           )}
           <Karte icon={<Upload size={22} className="text-stone-700" />} titel="Backup-Datei einspielen"
-            text="Auf dem anderen Gerät: Einstellungen → Backup → Exportieren. Die Datei hier auswählen."
+            text={ONEDRIVE_EINGERICHTET ? 'Auf dem anderen Gerät: Einstellungen → Backup → Exportieren. Die Datei hier auswählen.'
+              : 'Auf dem anderen Gerät: Einstellungen → Sicherung als Datei → Herunterladen. Die Datei hier auswählen.'}
             onClick={() => dateiRef.current?.click()} />
           <input ref={dateiRef} type="file" accept="application/json,.json" className="hidden"
             onChange={async (e) => {
@@ -178,7 +181,7 @@ export default function Willkommen() {
           text="Namen eintippen oder als Liste einfügen, z. B. aus Excel."
           onClick={() => setSchritt('selbst')} />
         <Karte icon={<Smartphone size={22} className="text-stone-700" />} titel="Von einem anderen Gerät"
-          text="Über OneDrive oder eine Backup-Datei."
+          text={ONEDRIVE_EINGERICHTET ? 'Über OneDrive oder eine Backup-Datei.' : 'Über eine Sicherungsdatei.'}
           onClick={() => setSchritt('geraet')} />
         <Karte icon={<Sparkles size={22} className="text-stone-700" />} titel="Erst mal ausprobieren"
           text="Beispielklasse mit erfundenen Namen und ein paar Noten. Mit einem Tipp wieder gelöscht."

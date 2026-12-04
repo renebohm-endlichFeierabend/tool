@@ -8,6 +8,8 @@ import InstallHinweis from '../components/InstallHinweis';
 import Willkommen from './Willkommen';
 import Tour, { TourKnopf, type TourSchritt } from '../components/Tour';
 import { installierenAnstossen } from '../components/InstallHinweis';
+import Sicherung from '../components/Sicherung';
+import Rechtliches from '../components/Rechtliches';
 
 const TOUR_START: TourSchritt[] = [
   { ziel: 'noten', titel: 'Noten', text: 'Deine Klassen und Kurse. Dort trägst du SoMi und Klausuren ein, schließt Quartale ab und überträgst nach WebUntis.' },
@@ -15,7 +17,9 @@ const TOUR_START: TourSchritt[] = [
   { ziel: 'aufgaben', titel: 'Aufgaben', text: 'Deine ToDos mit Fälligkeit, damit nichts im Kopf bleiben muss.' },
   { ziel: 'installieren', titel: 'Als App installieren', text: 'Mit einem Symbol auf dem Startbildschirm öffnet sich das Notenbuch wie eine App, im eigenen Fenster und auch offline. „So geht’s“ zeigt die Schritte für dein Gerät. Die Tour macht danach hier weiter.',
     aktion: { text: 'Jetzt installieren', onClick: installierenAnstossen, pausieren: true } },
-  { ziel: 'einstellungen', titel: 'Einstellungen', text: 'Abgleich zwischen Geräten über OneDrive, Backup und wie stark SoMi und Klausuren in die Zeugnisnote eingehen.' },
+  { ziel: 'einstellungen', titel: 'Einstellungen', text: __MARKE_KONFIG__.sync === 'onedrive'
+    ? 'Abgleich zwischen Geräten über OneDrive, Backup und wie stark SoMi und Klausuren in die Zeugnisnote eingehen.'
+    : 'Sicherung als Datei (für ein anderes Gerät und gegen Verlust) und wie stark SoMi und Klausuren in die Zeugnisnote eingehen.' },
 ];
 import { hatInhalt } from '../data/inhalt';
 
@@ -92,6 +96,7 @@ export default function Home() {
       <Tour id="start" schritte={startSchritte} />
 
       <TodayPanel />
+      {__MARKE_KONFIG__.sync === null && <Sicherung kompakt />}
 
       <ModuleCard
         icon={<GraduationCap size={22} className="text-stone-700" />}
@@ -131,6 +136,7 @@ export default function Home() {
         subtitle="Tag abschließen, morgen vorbereiten"
         onClick={() => navigate('/feierabend')}
       />
+      {__MARKE__ === 'ef' && <Rechtliches />}
     </div>
   );
 }
