@@ -1,16 +1,19 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import fs from 'node:fs';
+import path from 'node:path';
 import { markeAusUmgebung } from './marke.config';
 
 // Veröffentlichungspfad (Vorgabe /tool/ wie auf GitHub Pages); die Cockpit-Fassung gibt es seit 2026-12-04 nicht mehr.
 const BASE = process.env.BASIS || '/tool/';
 // Marke (MARKE=lfsm|ef, Vorgabe lfsm): Name, Farben, Schriften, siehe marke.config.ts
 const MARKE = markeAusUmgebung();
+let ausgabe = 'dist';  // Ausgabeordner (gesetzt in configResolved, auch bei --outDir)
 
 export default defineConfig({
   base: BASE,
-  define: { __MARKE__: JSON.stringify(MARKE.id) },
+  define: { __MARKE__: JSON.stringify(MARKE.id), __MARKE_KONFIG__: JSON.stringify(MARKE.konfig) },
   plugins: [
     react(),
     {
@@ -21,6 +24,17 @@ export default defineConfig({
         .replace('__MARKE_SCHRIFTEN__', MARKE.schriftenUrl)
         .replace('</head>', `<style>:root{--marke-primaer:${MARKE.primaer};--marke-primaer-dunkel:${MARKE.primaerDunkel};` +
           `--marke-fokus:${MARKE.fokus};--marke-seite:${MARKE.seite};--marke-text:${MARKE.text}}</style></head>`) },
+    },
+    {
+      // App-Symbole je Marke: public/ gilt für alle; liegt in MARKE.symbole (EF: public-ef/) eine Datei mit gleichem
+      // Namen, ersetzt sie nach dem Bau die aus public/ (LFSM unverändert)
+      name: 'marke-symbole',
+      apply: 'build' as const,
+      configResolved(c: { build: { outDir: string }; root: string }) { ausgabe = path.resolve(c.root, c.build.outDir); },
+      closeBundle() {
+        if (MARKE.symbole === 'public' || !fs.existsSync(MARKE.symbole)) return;
+        for (const f of fs.readdirSync(MARKE.symbole)) fs.copyFileSync(path.join(MARKE.symbole, f), path.join(ausgabe, f));
+      },
     },
     VitePWA({
       registerType: 'autoUpdate',

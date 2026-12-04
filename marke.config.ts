@@ -18,6 +18,17 @@ export interface Marke {
   text: string;            // Grundschrift
   themeColor: string;
   farben: Record<string, Record<string | number, string>>;
+  konfig: MarkeKonfig;     // Verhalten je Marke, im Code als __MARKE_KONFIG__
+  symbole: string;         // Ordner mit App-Symbolen (public = LFSM-Symbole)
+}
+
+// Verhalten je Marke (seit 2026-12-04): Abgleich, WebUntis-Brücke, Rechtliches. Im Code als __MARKE_KONFIG__.
+export interface MarkeKonfig {
+  sync: 'onedrive' | null;            // Abgleich über Geräte; null = nur Sicherung als Datei
+  webuntisBruecke: string;            // URL der WebUntis-Brücke
+  webuntisSchuleWaehlbar: boolean;    // Schule und Server (name.webuntis.com) gibt die Lehrkraft ein; sonst fest in der Brücke
+  impressumUrl: string;               // leer = kein Link
+  datenschutzUrl: string;
 }
 
 const LFSM: Marke = {
@@ -33,6 +44,14 @@ const LFSM: Marke = {
   },
   primaer: '#0c7aac', primaerDunkel: '#0a6690', fokus: '#2a8bb8',
   seite: '#f4f1ed', text: '#2e2922', themeColor: '#f4f1ed',
+  konfig: {
+    sync: 'onedrive',
+    webuntisBruecke: 'https://lfs-muelhausen.de/notenbuch/webuntis.php',
+    webuntisSchuleWaehlbar: false,
+    impressumUrl: '',
+    datenschutzUrl: '',
+  },
+  symbole: 'public',
   farben: {
     stone: { 50: '#f4f1ed', 100: '#efeae2', 200: '#e2dbcd', 300: '#cfc6b5', 400: '#a89d8c', 500: '#7c7264',
              600: '#5a5248', 700: '#443d34', 800: '#2e2922', 900: '#1a1714', 950: '#121008' },
@@ -61,6 +80,16 @@ const EF: Marke = {
   },
   primaer: '#0B2240', primaerDunkel: '#081A31', fokus: '#CE8A2C',
   seite: '#FAF7F1', text: '#1B2430', themeColor: '#0B2240',
+  // Ohne Abgleich (Entscheidung bohm 2026-12-04: keine Noten auf unseren Server), WebUntis über die eigene Brücke auf
+  // Hetzner (relay/webuntis_bruecke.py) für Lehrkräfte verschiedener Schulen.
+  konfig: {
+    sync: null,
+    webuntisBruecke: 'https://notenbuch.endlich-feierabend-ki.de/webuntis',
+    webuntisSchuleWaehlbar: true,
+    impressumUrl: 'https://endlich-feierabend-ki.de/impressum.html#impressum',
+    datenschutzUrl: 'https://endlich-feierabend-ki.de/impressum.html#datenschutz',
+  },
+  symbole: 'public-ef',
   farben: {
     stone: { 50: '#FAF7F1', 100: '#F3EEE4', 200: '#E7DFCF', 300: '#D8CEB9', 400: '#9AA3AE', 500: '#5A6573',
              600: '#46505D', 700: '#2E3846', 800: '#1B2430', 900: '#0B2240', 950: '#081A31' },

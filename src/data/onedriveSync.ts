@@ -21,7 +21,7 @@ const PKCE = 'notenbuch-onedrive-pkce';         // sessionStorage: Prüfwert wä
 const STILL_VERSUCHT = 'notenbuch-onedrive-still';
 export const ERSTABGLEICH = 'notenbuch-onedrive-erst';   // nach einer Anmeldung von Hand: bei zwei Ständen fragen
 
-export const ONEDRIVE_EINGERICHTET = !ONEDRIVE_CLIENT_ID.includes('FEHLT');
+export const ONEDRIVE_EINGERICHTET = __MARKE_KONFIG__.sync === 'onedrive' && !ONEDRIVE_CLIENT_ID.includes('FEHLT');
 
 export interface OneDriveAnmeldung {
   konto: string;

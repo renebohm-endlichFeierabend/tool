@@ -1,0 +1,51 @@
+# WebUntis-Brücke des Feierabend-Notenbuchs (EF-Fassung). Vorlage für root:
+#   cp relay/deploy/notenbuch-bruecke.service /etc/systemd/system/ && systemctl daemon-reload
+#   systemctl enable --now notenbuch-bruecke
+# Erwartet die Datei unter /opt/notenbuch-bruecke/webuntis_bruecke.py (siehe LIESMICH.md).
+[Unit]
+Description=WebUntis-Brücke Feierabend-Notenbuch (zustandslos)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+Environment=NB_HOST=127.0.0.1
+Environment=NB_PORT=8095
+Environment=NB_HERKUNFT=https://notenbuch.endlich-feierabend-ki.de
+Environment=NB_JE_MINUTE=40
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 -I /opt/notenbuch-bruecke/webuntis_bruecke.py
+Restart=on-failure
+RestartSec=3
+# Nichts protokollieren: Die Brücke schreibt nichts; stdout/stderr verwerfen, damit auch Abstürze keine Inhalte loggen.
+StandardOutput=null
+StandardError=null
+# Härtung
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+UMask=0077
+MemoryMax=200M
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target

@@ -8,6 +8,9 @@ import {
   abmelden as onedriveAbmelden, AnmeldungNoetig, ERSTABGLEICH,
 } from './onedriveSync';
 
+// Abgleich über Geräte nur in Fassungen mit `sync` (LFSM: OneDrive); EF ohne Abgleich (marke.config.ts)
+const SYNC_AN = __MARKE_KONFIG__.sync !== null;
+
 interface AppStore extends AppData {
   loading: boolean;
   driveConfig: DriveConfig | null;
@@ -56,8 +59,9 @@ export const useStore = create<AppStore>((set, get) => ({
     const [data, driveConfig] = await Promise.all([loadAppData(), loadDriveConfig()]);
     const rueck = await rueckkehrVerarbeiten();
     set({ ...data, driveConfig: driveConfig ?? null, loading: false,
-          onedriveKonto: onedriveAnmeldung()?.konto ?? null, onedriveHinweis: rueck.fehler ?? '' });
+          onedriveKonto: SYNC_AN ? onedriveAnmeldung()?.konto ?? null : null, onedriveHinweis: SYNC_AN ? rueck.fehler ?? '' : '' });
 
+    if (!SYNC_AN) return;  // Fassung ohne Abgleich (EF): nur Sicherung als Datei
     if (onedriveAnmeldung()) {
       if (navigator.onLine) await get().syncNow();
       const nachholen = () => { if (document.visibilityState === 'visible') get().syncNow(); };
@@ -100,7 +104,7 @@ export const useStore = create<AppStore>((set, get) => ({
       syncTimeout = setTimeout(() => get().syncNow(), 2000);
       return;
     }
-    if (get().driveConfig?.accessToken) {
+    if (SYNC_AN && get().driveConfig?.accessToken) {
       if (syncTimeout) clearTimeout(syncTimeout);
       syncTimeout = setTimeout(() => get().syncNow(), 5000);
     }
