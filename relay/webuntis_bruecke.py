@@ -129,6 +129,16 @@ class Sitzung:
         m = re.search(r'"tenantId":"?(\d+)', seite)
         self.tenant = m.group(1) if m else ""
 
+    def abmelden(self) -> None:
+        """Sitzung bei WebUntis beenden (nach jedem Auftrag, seit 2026-12-04). Fehler werden verschluckt: der Auftrag ist
+        dann schon erledigt, und die Sitzung wird ohnehin nie wiederverwendet. [U] Abmelde-Adresse wie die Weboberfläche
+        (Spring Security), mit echtem WebUntis nicht geprüft."""
+        try:
+            self._roh("GET", f"{self.basis}/j_spring_security_logout")
+        except Exception:  # noqa: BLE001
+            pass
+        self.csrf = self.tenant = ""
+
     def anfrage(self, methode: str, pfad: str, params: dict | None = None, body=None, roh: bool = False):
         url = f"{self.basis}/{pfad}" + (("?" + urllib.parse.urlencode(params)) if params else "")
         kopf = {"Accept": "application/json"}
@@ -352,6 +362,7 @@ def ausfuehren(auftrag: dict, sitzung_fabrik=Sitzung) -> tuple[int, dict]:
     eintraege = auftrag.get("eintraege")
     if aktion == "eintragen" and (not isinstance(eintraege, list) or not eintraege or len(eintraege) > MAX_EINTRAEGE):
         return 400, {"fehler": f"Keine oder zu viele Einträge (höchstens {MAX_EINTRAEGE})."}
+    s = None
     try:
         s = sitzung_fabrik(server, schule, benutzer, passwort)
         del passwort
@@ -369,6 +380,9 @@ def ausfuehren(auftrag: dict, sitzung_fabrik=Sitzung) -> tuple[int, dict]:
         return 502, {"fehler": str(f)}
     except Exception:  # noqa: BLE001 – nie Inhalte nach außen oder ins Log
         return 500, {"fehler": "Interner Fehler in der Brücke."}
+    finally:
+        if s is not None:
+            s.abmelden()  # nach jedem Auftrag, auch nach Fehlern
 
 
 class Handler(BaseHTTPRequestHandler):
