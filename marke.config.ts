@@ -11,7 +11,7 @@ export interface Marke {
   name: string;            // App-Name (Titel, Manifest)
   kurz: string;            // Name unter dem App-Symbol
   beschreibung: string;
-  schriftenUrl: string;    // Google Fonts
+  schriftenUrl: string;    // Google Fonts (https://…) oder eigene Datei relativ zur Basis
   schriften: { display: string[]; sans: string[]; mono: string[] };
   primaer: string; primaerDunkel: string; fokus: string;
   seite: string;           // Seitenhintergrund
@@ -76,7 +76,7 @@ const EF: Marke = {
   name: 'Feierabend-Notenbuch',
   kurz: 'Notenbuch',
   beschreibung: 'Noten, SoMi, Klassenarbeiten und Aufgaben – damit früher Feierabend ist',
-  schriftenUrl: 'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=IBM+Plex+Sans:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap',
+  schriftenUrl: 'schriften/schriften.css',  // lokal aus public-ef/schriften/ (seit 2026-12-04, keine IP an Google)
   schriften: {
     display: ['"Bricolage Grotesque"', 'system-ui', 'sans-serif'],
     sans: ['"IBM Plex Sans"', 'system-ui', '-apple-system', '"Segoe UI"', 'sans-serif'],
