@@ -1,6 +1,6 @@
 import { GraduationCap, CheckSquare, Settings, ChevronRight, Cloud, CalendarClock, Moon, Users, Sparkles } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import { useStore } from '../data/store';
 import { toDateKey } from '../data/dates';
 import TodayPanel from '../components/TodayPanel';
@@ -11,7 +11,7 @@ import { installierenAnstossen } from '../components/InstallHinweis';
 import Sicherung from '../components/Sicherung';
 import Rechtliches from '../components/Rechtliches';
 import KurseKarte from '../components/KurseKarte';
-import { KURSE_AN, startZaehlen } from '../data/kurse';
+import { KURSE_AN } from '../data/kurse';
 
 const TOUR_START: TourSchritt[] = [
   { ziel: 'noten', titel: 'Noten', text: 'Deine Klassen und Kurse. Dort trägst du SoMi und Klausuren ein, schließt Quartale ab und überträgst nach WebUntis.' },
@@ -53,7 +53,6 @@ function ModuleCard({ icon, title, subtitle, onClick, badge, tour }: ModuleCardP
 
 export default function Home() {
   const navigate = useNavigate();
-  useEffect(() => { startZaehlen(); }, []);
   const { classes, todos, videos, meditationSessions, plannedExams, yogaFlows, driveConfig, onedriveKonto, syncStatus, settings, feierabendLogs } = useStore();
 
   // Abschluss der Start-Tour: sagen, wo es weitergeht (jede Seite hat ihre eigene Tour)

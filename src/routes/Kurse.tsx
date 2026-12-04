@@ -49,7 +49,7 @@ export default function Kurse() {
 
   return (
     <div>
-      <Header title="KI-Onlinekurse von Endlich Feierabend" onBack={() => navigate('/')} />
+      <Header title="KI-Onlinekurse" subtitle="von Endlich Feierabend" onBack={() => navigate("/")} />
       <p className="text-sm text-stone-600 mb-4">Im eigenen Tempo, im Moodle, am Handy und am Rechner.{satz ? ` ${satz}` : ''}</p>
       {!liste && !fehler && <p className="text-sm text-stone-500" role="status">Kurse werden geladen …</p>}
       {(fehler || leer) && (
