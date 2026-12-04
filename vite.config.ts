@@ -11,6 +11,15 @@ const BASE = process.env.BASIS || '/tool/';
 const MARKE = markeAusUmgebung();
 let ausgabe = 'dist';  // Ausgabeordner (gesetzt in configResolved, auch bei --outDir)
 
+// Schriften: Google-Adresse (LFSM, wie bisher mit preconnect) oder eigene Datei relativ zur Basis (EF, ohne Aufruf bei Google)
+function schriftenKopf(url: string): string {
+  if (/^https:\/\/fonts\.googleapis\.com\//.test(url)) {
+    return '<link rel="preconnect" href="https://fonts.googleapis.com" />\n    ' +
+      '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />\n    ' + `<link href="${url}" rel="stylesheet" />`;
+  }
+  return `<link href="${BASE}${url.replace(/^\//, '')}" rel="stylesheet" />`;
+}
+
 export default defineConfig({
   base: BASE,
   define: { __MARKE__: JSON.stringify(MARKE.id), __MARKE_KONFIG__: JSON.stringify(MARKE.konfig) },
@@ -21,7 +30,7 @@ export default defineConfig({
       transformIndexHtml: { order: 'pre' as const, handler: (html: string) => html
         .replace(/__MARKE_NAME__/g, MARKE.name).replace(/__MARKE_KURZ__/g, MARKE.kurz)
         .replace(/__MARKE_BESCHREIBUNG__/g, MARKE.beschreibung).replace(/__MARKE_THEME__/g, MARKE.themeColor)
-        .replace('__MARKE_SCHRIFTEN__', MARKE.schriftenUrl)
+        .replace('__MARKE_SCHRIFTEN__', schriftenKopf(MARKE.schriftenUrl))
         .replace('</head>', `<style>:root{--marke-primaer:${MARKE.primaer};--marke-primaer-dunkel:${MARKE.primaerDunkel};` +
           `--marke-fokus:${MARKE.fokus};--marke-seite:${MARKE.seite};--marke-text:${MARKE.text}}</style></head>`) },
     },
@@ -33,7 +42,7 @@ export default defineConfig({
       configResolved(c: { build: { outDir: string }; root: string }) { ausgabe = path.resolve(c.root, c.build.outDir); },
       closeBundle() {
         if (MARKE.symbole === 'public' || !fs.existsSync(MARKE.symbole)) return;
-        for (const f of fs.readdirSync(MARKE.symbole)) fs.copyFileSync(path.join(MARKE.symbole, f), path.join(ausgabe, f));
+        fs.cpSync(MARKE.symbole, ausgabe, { recursive: true });  // auch Unterordner (EF: schriften/)
       },
     },
     VitePWA({
@@ -55,7 +64,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,mp3}'],
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,mp3,woff2}'],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
