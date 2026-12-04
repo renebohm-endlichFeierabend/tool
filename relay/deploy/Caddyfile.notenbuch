@@ -1,0 +1,36 @@
+# Feierabend-Notenbuch, EF-Fassung. Vorlage für root (in die Caddyfile übernehmen oder per import einbinden).
+# DNS: notenbuch.endlich-feierabend-ki.de → wie die Website (macht bohm bei Strato).
+notenbuch.endlich-feierabend-ki.de {
+	encode zstd gzip
+
+	# WebUntis-Brücke: nur POST/OPTIONS, Rumpf höchstens 300 kB, kein Zugriffslog (Caddy schreibt ohne „log“ keins)
+	handle /webuntis {
+		@erlaubt method POST OPTIONS
+		handle @erlaubt {
+			request_body {
+				max_size 300KB
+			}
+			reverse_proxy 127.0.0.1:8095
+		}
+		respond 405
+	}
+
+	# Statische App aus dem Bau (MARKE=ef BASIS=/), siehe bauen.sh
+	handle {
+		root * /srv/notenbuch-ef
+		try_files {path} /index.html
+		file_server
+		@unveraenderlich path /assets/*
+		header @unveraenderlich Cache-Control "public, max-age=31536000, immutable"
+		@frisch path /index.html /sw.js /manifest.webmanifest /registerSW.js
+		header @frisch Cache-Control "no-cache"
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		X-Frame-Options DENY
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+	}
+}
