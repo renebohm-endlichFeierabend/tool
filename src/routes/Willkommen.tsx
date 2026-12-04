@@ -7,7 +7,6 @@ import { leseBackup, backupFrage } from '../data/backup';
 import { anmelden as onedriveAnmelden, ONEDRIVE_EINGERICHTET } from '../data/onedriveSync';
 import type { Class } from '../types';
 import { erkennen, anleitung, installiert } from '../components/InstallHinweis';
-import { COCKPIT } from '../data/serverSync';
 
 // Einführung beim ersten Öffnen der öffentlichen Fassung (seit 2026-12-01): Name, dann die Wahl,
 // wie die erste Klasse ins Notenbuch kommt. Erscheint nur, solange es keine Daten gibt und sie
@@ -48,7 +47,7 @@ export default function Willkommen() {
   const namen = leseNamensliste(namenText);
   // iPhone/iPad: Die App auf dem Home-Bildschirm übernimmt nichts aus Safari. Deshalb vorher installieren.
   const geraet = erkennen();
-  const iosImBrowser = !COCKPIT && geraet.geraet === 'ios' && !installiert();
+  const iosImBrowser = geraet.geraet === 'ios' && !installiert();
   const [iosOffen, setIosOffen] = useState(false);
 
   const fertig = { ...settings, lehrerName: name.trim() || settings.lehrerName, willkommenErledigt: true };

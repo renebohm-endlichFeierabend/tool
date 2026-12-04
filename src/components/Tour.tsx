@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { HelpCircle } from 'lucide-react';
-import { COCKPIT } from '../data/serverSync';
 
 // Geführte Tour mit Hervorhebung (seit 2026-12-01). Ein Schritt zeigt auf ein Element mit
 // data-tour="<ziel>": Der Rest der Seite wird abgedunkelt, das Element bleibt hell, daneben eine
@@ -70,9 +69,9 @@ export default function Tour({ id, schritte, auto = true }: { id: string; schrit
     setAktiv(false); setIndex(0);
   }, [id]);
 
-  // Von selbst beim ersten Besuch (nur öffentliche Fassung), kurz verzögert, damit die Seite steht.
+  // Von selbst beim ersten Besuch, kurz verzögert, damit die Seite steht.
   useEffect(() => {
-    if (!auto || COCKPIT || gesehen(id)) return;
+    if (!auto || gesehen(id)) return;
     const t = setTimeout(() => {
       const liste = schritte.filter(da);
       if (!liste.some((s) => s.ziel)) return;

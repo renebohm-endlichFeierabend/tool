@@ -13,7 +13,6 @@ Die Marke wird **beim Bauen** gewählt (`marke.config.ts`):
 |---|---|
 | `MARKE=lfsm npm run build` (Vorgabe) | Schulfassung LFS Mülhausen, Designsystem „LFSM-Tools“ (Fabian Derks) |
 | `MARKE=ef npm run build` | Endlich-Feierabend-Fassung, Design „Dämmerung“ |
-| `COCKPIT=1 npm run build` | Fassung für das Cockpit (Speichern auf dem eigenen Server, Pfad `/lehrertool/`) |
 | `BASIS=/pfad/` | anderer Veröffentlichungspfad (Vorgabe `/tool/`) |
 
 Farben behalten im Code die Tailwind-Namen (`stone`, `amber`, `emerald`, `red`, `blue`); welche Werte dahinter

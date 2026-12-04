@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { AppData, Class, Todo, Video, MeditationSession, DriveConfig, PlannedExam, FeierabendEntry, AppSettings, YogaFlow } from '../types';
 import { loadAppData, saveAppData, loadDriveConfig, saveDriveConfig, clearDriveConfig, normalizeAppData, DEFAULT_SETTINGS } from './db';
 import { syncToDrive, loadFromDrive } from './driveSync';
-import { COCKPIT, holeVomServer, schreibeAufServer, hatInhalt } from './serverSync';
+import { hatInhalt } from './inhalt';
 import {
   anmeldung as onedriveAnmeldung, rueckkehrVerarbeiten, holeAusOneDrive, schreibeInOneDrive, stillErneuern,
   abmelden as onedriveAbmelden, AnmeldungNoetig, ERSTABGLEICH,
@@ -54,17 +54,6 @@ export const useStore = create<AppStore>((set, get) => ({
 
   init: async () => {
     const [data, driveConfig] = await Promise.all([loadAppData(), loadDriveConfig()]);
-    if (COCKPIT) {
-      // Der Server ist die Quelle. Lokal (IndexedDB) bleibt nur Zwischenspeicher für
-      // den Fall, dass der Server gerade nicht erreichbar ist.
-      set({ ...data, driveConfig: null });
-      await get().syncNow();
-      set({ loading: false });
-      const nachholen = () => { if (document.visibilityState === 'visible') get().syncNow(); };
-      document.addEventListener('visibilitychange', nachholen);
-      window.addEventListener('online', nachholen);
-      return;
-    }
     const rueck = await rueckkehrVerarbeiten();
     set({ ...data, driveConfig: driveConfig ?? null, loading: false,
           onedriveKonto: onedriveAnmeldung()?.konto ?? null, onedriveHinweis: rueck.fehler ?? '' });
@@ -105,12 +94,6 @@ export const useStore = create<AppStore>((set, get) => ({
     set(updated);
     await saveAppData(updated);
 
-    if (COCKPIT) {
-      set({ pendingSync: true });
-      if (syncTimeout) clearTimeout(syncTimeout);
-      syncTimeout = setTimeout(() => get().syncNow(), 1500);
-      return;
-    }
     if (get().onedriveKonto) {
       set({ pendingSync: true });
       if (syncTimeout) clearTimeout(syncTimeout);
@@ -140,26 +123,6 @@ export const useStore = create<AppStore>((set, get) => ({
   },
 
   syncNow: async () => {
-    if (COCKPIT) {
-      set({ syncStatus: 'syncing' });
-      try {
-        const lokal = aktuellerStand(get());
-        const server = await holeVomServer();
-        if (hatInhalt(lokal) && (!server || lokal.lastModified > server.lastModified)) {
-          // Lokal neuer (auch nach einem Schließen vor dem Hochladen): hochladen.
-          await schreibeAufServer(lokal);
-        } else if (server && (server.lastModified > lokal.lastModified || !hatInhalt(lokal))) {
-          // Server neuer, oder dieses Gerät ist leer: Ein leerer Stand ersetzt nie den Server.
-          const neu = normalizeAppData(server);
-          set(neu);
-          await saveAppData(neu);
-        }
-        set({ syncStatus: 'idle', pendingSync: false });
-      } catch {
-        set({ syncStatus: navigator.onLine ? 'error' : 'offline' });
-      }
-      return;
-    }
     if (get().onedriveKonto) {
       await onedriveAbgleich(get, set);
       return;

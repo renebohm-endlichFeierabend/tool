@@ -8,7 +8,6 @@ import { getCurrentSchoolYear, getCurrentTerm, getTermData, formatGrade, gradeCo
 import { quartalsnote, zeitraumName, somiQuartale } from './somi';
 import { leseNamensliste, schuelerAus } from '../../data/klassenvorlagen';
 import Tour, { TourKnopf, type TourSchritt } from '../../components/Tour';
-import { COCKPIT } from '../../data/serverSync';
 import { anmelden as onedriveAnmelden, ONEDRIVE_EINGERICHTET } from '../../data/onedriveSync';
 
 const TOUR_KLASSE: TourSchritt[] = [
@@ -40,7 +39,7 @@ export default function ClassOverview() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { classes, setClasses, settings, onedriveKonto } = useStore();
-  const tourSchritte = useMemo(() => COCKPIT || onedriveKonto ? TOUR_KLASSE
+  const tourSchritte = useMemo(() => onedriveKonto ? TOUR_KLASSE
     : [...TOUR_KLASSE, ONEDRIVE_EINGERICHTET ? ABSCHLUSS_ONEDRIVE : ABSCHLUSS_BACKUP], [onedriveKonto]);
 
   const cls = classes.find((c) => c.id === classId);

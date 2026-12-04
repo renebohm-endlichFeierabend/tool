@@ -3,16 +3,14 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { markeAusUmgebung } from './marke.config';
 
-// COCKPIT=1: Fassung für das Cockpit auf dem eigenen Server (Speichern dort statt in
-// Google Drive, Pfad /lehrertool/). Ohne die Variable unverändert die GitHub-Pages-Fassung.
-const COCKPIT = process.env.COCKPIT === '1';
-const BASE = COCKPIT ? '/lehrertool/' : (process.env.BASIS || '/tool/');
+// Veröffentlichungspfad (Vorgabe /tool/ wie auf GitHub Pages); die Cockpit-Fassung gibt es seit 2026-12-04 nicht mehr.
+const BASE = process.env.BASIS || '/tool/';
 // Marke (MARKE=lfsm|ef, Vorgabe lfsm): Name, Farben, Schriften, siehe marke.config.ts
 const MARKE = markeAusUmgebung();
 
 export default defineConfig({
   base: BASE,
-  define: { __COCKPIT__: JSON.stringify(COCKPIT), __MARKE__: JSON.stringify(MARKE.id) },
+  define: { __MARKE__: JSON.stringify(MARKE.id) },
   plugins: [
     react(),
     {

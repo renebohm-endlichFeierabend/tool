@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useRef } from 'react';
-import { Cloud, CloudOff, RefreshCw, LogOut, Check, Download, Upload, Server } from 'lucide-react';
-import { COCKPIT } from '../../data/serverSync';
+import { Cloud, CloudOff, RefreshCw, LogOut, Check, Download, Upload } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import Header from '../../components/Header';
 import { useStore } from '../../data/store';
@@ -68,33 +67,6 @@ export default function DriveSyncSettings() {
       <Tour id="einstellungen" schritte={TOUR_EINSTELLUNGEN} />
 
       <div className="space-y-4">
-        {COCKPIT ? (
-        <div className="p-5 bg-white/60 rounded-2xl border border-stone-200/60">
-          <div className="flex items-center gap-3 mb-4">
-            {syncStatus === 'error' || syncStatus === 'offline'
-              ? <CloudOff size={24} className="text-red-500" />
-              : <Server size={24} className="text-emerald-600" />}
-            <div>
-              <div className="font-medium text-stone-800">Gespeichert auf dem Server</div>
-              <div className="text-xs text-stone-500">Handy und PC sehen denselben Stand. Kein Cloud-Abgleich.</div>
-            </div>
-            {syncStatusLabel && (
-              <span className={`ml-auto text-xs ${syncStatus === 'error' ? 'text-red-500' : 'text-stone-400'}`}>
-                {syncStatus === 'error' ? 'Server nicht erreichbar' : syncStatusLabel}
-              </span>
-            )}
-          </div>
-          <button
-            onClick={() => syncNow()}
-            disabled={syncStatus === 'syncing'}
-            className="w-full flex items-center justify-center gap-2 py-2.5 bg-stone-100 rounded-xl text-stone-700 text-sm font-medium disabled:opacity-40 min-h-[44px]"
-          >
-            <RefreshCw size={16} className={syncStatus === 'syncing' ? 'animate-spin' : ''} />
-            Jetzt abgleichen
-          </button>
-        </div>
-        ) : (
-        <>
         {ONEDRIVE_EINGERICHTET && (
         <div className="p-5 bg-white/60 rounded-2xl border border-stone-200/60" data-tour="sync-onedrive">
           <div className="flex items-center gap-3 mb-4">
@@ -135,8 +107,6 @@ export default function DriveSyncSettings() {
             </div>
           )}
         </div>
-        )}
-        </>
         )}
 
         <div className="p-5 bg-white/60 rounded-2xl border border-stone-200/60" data-tour="gewichtung-zeugnis">
@@ -182,15 +152,9 @@ export default function DriveSyncSettings() {
         <div className="p-5 bg-white/60 rounded-2xl border border-stone-200/60">
           <div className="text-sm font-medium text-stone-700 mb-1">Über die App</div>
           <div className="text-xs text-stone-500 space-y-1">
-            <p>Feierabend-Notenbuch · von Endlich Feierabend</p>
-            {COCKPIT ? (
-              <p>Daten liegen auf dem eigenen Server (Cockpit), dazu eine Kopie im Browser für kurze Ausfälle.</p>
-            ) : (
-              <>
-                <p>Daten werden lokal im Browser (IndexedDB) gespeichert.</p>
-                <p>Mit OneDrive (Schulkonto) werden alle Geräte abgeglichen.</p>
-              </>
-            )}
+            <p>{__MARKE__ === 'ef' ? 'Feierabend-Notenbuch · von Endlich Feierabend' : 'Feierabend-Notenbuch · LFS Mülhausen'}</p>
+            <p>Daten werden lokal im Browser (IndexedDB) gespeichert.</p>
+            <p>Mit OneDrive (Schulkonto) werden alle Geräte abgeglichen.</p>
           </div>
         </div>
       </div>

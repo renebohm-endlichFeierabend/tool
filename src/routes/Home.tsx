@@ -2,7 +2,6 @@ import { GraduationCap, CheckSquare, Settings, ChevronRight, Cloud, CalendarCloc
 import { useNavigate } from 'react-router-dom';
 import { useMemo } from 'react';
 import { useStore } from '../data/store';
-import { COCKPIT } from '../data/serverSync';
 import { toDateKey } from '../data/dates';
 import TodayPanel from '../components/TodayPanel';
 import InstallHinweis from '../components/InstallHinweis';
@@ -18,7 +17,7 @@ const TOUR_START: TourSchritt[] = [
     aktion: { text: 'Jetzt installieren', onClick: installierenAnstossen, pausieren: true } },
   { ziel: 'einstellungen', titel: 'Einstellungen', text: 'Abgleich zwischen Geräten über OneDrive, Backup und wie stark SoMi und Klausuren in die Zeugnisnote eingehen.' },
 ];
-import { hatInhalt } from '../data/serverSync';
+import { hatInhalt } from '../data/inhalt';
 
 interface ModuleCardProps {
   icon: React.ReactNode;
@@ -62,8 +61,8 @@ export default function Home() {
   }], [classes.length, navigate]);
 
   const leer = !hatInhalt({ classes, todos, videos, meditationSessions, plannedExams, feierabendLogs, yogaFlows });
-  if (!COCKPIT && leer && !settings.willkommenErledigt) return <Willkommen />;
-  const anrede = settings.lehrerName || (COCKPIT ? 'René' : '');
+  if (leer && !settings.willkommenErledigt) return <Willkommen />;
+  const anrede = settings.lehrerName || '';
 
   const openTodos = todos.filter((t) => !t.done).length;
 
@@ -75,7 +74,7 @@ export default function Home() {
           <p className="text-stone-500 text-sm mt-1">Was möchtest du heute tun?</p>
         </div>
         <div className="flex items-center gap-2">
-          {(driveConfig || onedriveKonto || COCKPIT) && (
+          {(driveConfig || onedriveKonto) && (
             <div className={`w-2 h-2 rounded-full mt-1 ${
               syncStatus === 'idle' ? 'bg-emerald-400' :
               syncStatus === 'syncing' ? 'bg-amber-400 animate-pulse' :
@@ -84,12 +83,12 @@ export default function Home() {
           )}
           <TourKnopf id="start" />
           <button onClick={() => navigate('/settings')} data-tour="einstellungen" className="p-2 text-stone-400 min-h-[44px] min-w-[44px] flex items-center justify-center">
-            {(driveConfig || onedriveKonto) && !COCKPIT ? <Cloud size={20} /> : <Settings size={20} />}
+            {driveConfig || onedriveKonto ? <Cloud size={20} /> : <Settings size={20} />}
           </button>
         </div>
       </div>
 
-      {!COCKPIT && <InstallHinweis />}
+      <InstallHinweis />
       <Tour id="start" schritte={startSchritte} />
 
       <TodayPanel />

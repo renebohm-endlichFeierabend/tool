@@ -10,8 +10,7 @@ import type { Student } from '../../types';
 import WebUntisAnmeldung from '../../components/WebUntisAnmeldung';
 import { brauchtAnmeldung, wuKurse, wuMatrix, wuEintragen } from '../../data/webuntisApi';
 
-// Noten aus dem Notenbuch nach WebUntis übertragen. Mit WebUntis spricht im Cockpit der Server
-// (cockpit/webuntis.py), sonst die Brücke der Schule (relay/webuntis.php, siehe data/webuntisApi.ts).
+// Noten aus dem Notenbuch nach WebUntis übertragen, über die Brücke der Schule (relay/webuntis.php, siehe data/webuntisApi.ts).
 
 import type { Kurs } from '../../data/webuntisApi';
 interface UNote { id: number; examTypeId: number; examId: number; art: string; note: string; datum: string; text: string }
