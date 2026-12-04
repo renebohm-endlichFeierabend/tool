@@ -12,7 +12,7 @@ npm ci --no-audit --no-fund
 rm -rf dist-ef
 MARKE=ef BASIS=/ npx vite build --outDir dist-ef --emptyOutDir
 npx tsc --noEmit   # Typprüfung wie „npm run build“
-python3 -I -m unittest relay/test_webuntis_bruecke.py
+python3 -I -m unittest discover -s relay -p 'test_webuntis_bruecke.py'  # -I nimmt das aktuelle Verzeichnis aus dem Suchpfad; discover -s relay findet die Brücke
 
 mkdir -p "$ZIEL" "$BRUECKE"
 rsync -a --delete dist-ef/ "$ZIEL/"
