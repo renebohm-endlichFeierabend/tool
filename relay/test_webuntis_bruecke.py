@@ -107,6 +107,26 @@ class Pruefungen(unittest.TestCase):
         self.assertEqual(wb.ausfuehren(auftrag(aktion="eintragen", lsId=101, eintraege=[{}] * 61),
                                        sitzung(FakeOpener()))[0], 400)
 
+    def test_abmelden_nach_jedem_auftrag(self):
+        for kw in ({"aktion": "pruefen"}, {"aktion": "kurse"}, {"aktion": "matrix", "lsId": 101}):
+            op = FakeOpener()
+            self.assertEqual(wb.ausfuehren(auftrag(**kw), sitzung(op))[0], 200)
+            self.assertTrue(op.urls[-1].endswith("/WebUntis/j_spring_security_logout"), kw)
+            self.assertEqual(sum(u.endswith("j_spring_security_logout") for u in op.urls), 1)
+
+    def test_abmelden_auch_nach_fehler(self):
+        op = FakeOpener()
+        op.open_orig = op.open
+
+        def kaputt(req, timeout=None):
+            if "lessonlist.do" in req.full_url:
+                raise OSError("weg")
+            return op.open_orig(req, timeout)
+        op.open = kaputt
+        code, _ = wb.ausfuehren(auftrag(aktion="kurse"), sitzung(op))
+        self.assertEqual(code, 502)
+        self.assertTrue(op.urls[-1].endswith("j_spring_security_logout"))
+
     def test_anmeldung_falsch(self):
         code, d = wb.ausfuehren(auftrag(aktion="pruefen"), sitzung(FakeOpener(login_ok=False)))
         self.assertEqual(code, 502)
