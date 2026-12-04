@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useRef } from 'react';
-import { Cloud, CloudOff, RefreshCw, LogOut, Check, Download, Upload } from 'lucide-react';
+import { Cloud, CloudOff, RefreshCw, LogOut, Check, Download, Upload, Sparkles } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import Header from '../../components/Header';
 import { useStore } from '../../data/store';
@@ -17,6 +17,7 @@ const TOUR_EINSTELLUNGEN: TourSchritt[] = [
 import Info, { TEXT_ZEUGNISNOTE } from '../../components/Info';
 import Sicherung from '../../components/Sicherung';
 import Rechtliches from '../../components/Rechtliches';
+import { KURSE_AN } from '../../data/kurse';
 import { anmelden as onedriveAnmelden, ONEDRIVE_EINGERICHTET } from '../../data/onedriveSync';
 
 export default function DriveSyncSettings() {
@@ -163,6 +164,16 @@ export default function DriveSyncSettings() {
           </div>
           {__MARKE__ === 'ef' && <Rechtliches />}
         </div>
+        {KURSE_AN && (
+          <button onClick={() => navigate('/kurse')}
+            className="w-full flex items-center gap-3 p-5 bg-white/60 rounded-2xl border border-stone-200/60 text-left min-h-[64px]">
+            <Sparkles size={20} className="text-stone-700" />
+            <div className="flex-1">
+              <div className="text-sm font-medium text-stone-800">KI-Kurse</div>
+              <div className="text-xs text-stone-500">Onlinekurse für Lehrkräfte von Endlich Feierabend</div>
+            </div>
+          </button>
+        )}
       </div>
     </div>
   );
