@@ -6,7 +6,7 @@ declare const __MARKE_KONFIG__: {
   webuntisBruecke: string;
   webuntisSchuleWaehlbar: boolean;
   impressumUrl: string;
-  datenschutzUrl: string;
+  datenschutzUrl: string; nutzungUrl: string;
   kurseQuelle: string | null;
   kurseSeite: string | null;
 };

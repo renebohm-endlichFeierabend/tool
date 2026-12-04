@@ -29,6 +29,7 @@ export interface MarkeKonfig {
   webuntisSchuleWaehlbar: boolean;    // Schule und Server (name.webuntis.com) gibt die Lehrkraft ein; sonst fest in der Brücke
   impressumUrl: string;               // leer = kein Link
   datenschutzUrl: string;
+  nutzungUrl: string;                 // Nutzungsbedingungen; leer = kein Link und kein Hinweis vor der WebUntis-Übertragung
   kurseQuelle: string | null;         // Kursliste (JSON, /api/kauf/produkte der Website); null = kein Kurs-Hinweis
   kurseSeite: string | null;          // öffentliche Kursübersicht (Ziel „Ansehen“ ohne eigene Kursseite)
 }
@@ -52,6 +53,7 @@ const LFSM: Marke = {
     webuntisSchuleWaehlbar: false,
     impressumUrl: '',
     datenschutzUrl: '',
+    nutzungUrl: '',
     kurseQuelle: null,
     kurseSeite: null,
   },
@@ -92,6 +94,7 @@ const EF: Marke = {
     webuntisSchuleWaehlbar: true,
     impressumUrl: 'https://endlich-feierabend-ki.de/impressum.html#impressum',
     datenschutzUrl: 'https://endlich-feierabend-ki.de/impressum.html#notenbuch',
+    nutzungUrl: 'https://endlich-feierabend-ki.de/notenbuch-nutzungsbedingungen.html',  // Fassung 1.0 (04.12.2026)
     // KI-Onlinekurse (Auftrag bohm 2026-12-04): dezente Karte ab dem 3. Start bzw. nach der ersten Note, Übersicht im Notenbuch
     kurseQuelle: 'https://endlich-feierabend-ki.de/api/kauf/produkte',
     kurseSeite: 'https://endlich-feierabend-ki.de/kurse/',
