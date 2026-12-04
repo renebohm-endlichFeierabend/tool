@@ -4,7 +4,20 @@ import { anmelden, gemerkteSchule, schuleLesen, SCHULE_WAEHLBAR } from '../data/
 
 // Anmeldung an der WebUntis-Brücke der Schule (nur öffentliche Fassung). Die Zugangsdaten bleiben im
 // Arbeitsspeicher dieses Tabs; beim Neuladen fragt die Seite wieder.
+// Einmaliger Hinweis vor der ersten WebUntis-Übertragung (EF, Nutzungsbedingungen Fassung 1.0, Freigabe bohm 04.12.2026)
+const BEDINGUNGEN_SCHLUESSEL = 'nb-nutzungsbedingungen';
+const BEDINGUNGEN_FASSUNG = '1.0';
+function bedingungenGelesen(): boolean {
+  try { return localStorage.getItem(BEDINGUNGEN_SCHLUESSEL) === BEDINGUNGEN_FASSUNG; } catch { return false; }
+}
+
 export default function WebUntisAnmeldung({ onFertig, kompakt = false }: { onFertig: () => void; kompakt?: boolean }) {
+  const { nutzungUrl } = __MARKE_KONFIG__;
+  const [gelesen, setGelesen] = useState(() => !nutzungUrl || bedingungenGelesen());
+  const bestaetigen = () => {
+    try { localStorage.setItem(BEDINGUNGEN_SCHLUESSEL, BEDINGUNGEN_FASSUNG); } catch { /* ohne Speicher: nur für diesen Tab */ }
+    setGelesen(true);
+  };
   const [benutzer, setBenutzer] = useState('');
   const [passwort, setPasswort] = useState('');
   // EF: Schule wählbar (Server und Schulname), gemerkt im Browser ohne Passwort
@@ -30,6 +43,21 @@ export default function WebUntisAnmeldung({ onFertig, kompakt = false }: { onFer
       setLaeuft(false);
     }
   };
+
+  if (__MARKE__ === 'ef' && !gelesen) {  // LFSM: entfällt beim Bau
+    return (
+      <div className={`space-y-3 ${kompakt ? '' : 'mb-4'} p-4 bg-white/80 rounded-2xl border border-amber-300`}>
+        <p className="text-sm font-medium text-stone-800 flex items-center gap-2"><ShieldCheck size={16} />Bevor es losgeht</p>
+        <p className="text-sm text-stone-700">Für die WebUntis-Übertragung reicht die Brücke von Endlich Feierabend deine Anfrage samt
+          WebUntis-Zugangsdaten nur an den WebUntis-Server deiner Schule durch. Sie speichert und protokolliert dabei nichts.
+          Ob du Schülerdaten so übertragen darfst, entscheidet deine Schule.</p>
+        <p className="text-sm text-stone-700">Mit der Übertragung stimmst du den{' '}
+          <a className="underline" href={nutzungUrl} target="_blank" rel="noopener">Nutzungsbedingungen</a> zu.</p>
+        <button type="button" onClick={bestaetigen}
+          className="w-full p-3 rounded-xl bg-stone-800 text-white text-sm font-medium min-h-[44px]">Verstanden</button>
+      </div>
+    );
+  }
 
   return (
     <form onSubmit={senden} className={`space-y-3 ${kompakt ? '' : 'mb-4'} p-4 bg-white/80 rounded-2xl border border-stone-200/60`}>
