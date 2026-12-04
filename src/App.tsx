@@ -20,6 +20,8 @@ import ExamPlanner from './routes/Exams/ExamPlanner';
 import FeierabendCheck from './routes/Feierabend/FeierabendCheck';
 import TodosView from './routes/Todos/TodosView';
 import DriveSyncSettings from './routes/Settings/DriveSync';
+import Kurse from './routes/Kurse';
+import { KURSE_AN } from './data/kurse';
 import Klassenlehrer from './routes/Klassenlehrer';
 
 function AppRoutes() {
@@ -45,6 +47,7 @@ function AppRoutes() {
         <Route path="/feierabend" element={<FeierabendCheck />} />
         <Route path="/todos" element={<TodosView />} />
         <Route path="/settings" element={<DriveSyncSettings />} />
+        {KURSE_AN && <Route path="/kurse" element={<Kurse />} />}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Layout>
