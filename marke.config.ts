@@ -91,7 +91,7 @@ const EF: Marke = {
     webuntisBruecke: 'https://notenbuch.endlich-feierabend-ki.de/webuntis',
     webuntisSchuleWaehlbar: true,
     impressumUrl: 'https://endlich-feierabend-ki.de/impressum.html#impressum',
-    datenschutzUrl: 'https://endlich-feierabend-ki.de/impressum.html#datenschutz',
+    datenschutzUrl: 'https://endlich-feierabend-ki.de/impressum.html#notenbuch',
     // KI-Onlinekurse (Auftrag bohm 2026-12-04): dezente Karte ab dem 3. Start bzw. nach der ersten Note, Übersicht im Notenbuch
     kurseQuelle: 'https://endlich-feierabend-ki.de/api/kauf/produkte',
     kurseSeite: 'https://endlich-feierabend-ki.de/kurse/',
