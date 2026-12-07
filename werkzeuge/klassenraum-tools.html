@@ -1,0 +1,1970 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Klassenraum-Tools</title>
+<style>
+  :root{
+    /* LFSM-Tools-Design (Eingang 2026-07-20): warm-paper + Alexianer-Blau-Brand + Messing-Akzent + Bühnen-Grün. */
+    --paper:#f4f1ed; --paper-2:#efeae2; --card:#fffdf8; --ink:#25302e; --muted:#5f6d67; --line:#e2dbcd;  /* TASK-0115: paper/paper-2/line auf --slate-50/100/200. ink und muted bleiben gruenstichig ("Buehne"), das ist eine offene Gestaltungsfrage. */
+    /* TASK-0115 Stufe 2 (2026-08-24): 16 der 22 Farbwerte waren schon token-exakt.
+       Gezogen wurden zwei - --stage auf --ink-900 (lag 2 Stufen daneben, unsichtbar)
+       und --bad auf --red-600 (die Danger-Rolle hat ein Token; das alte entsaettigte
+       Rot hatte keine Themenbegruendung, Kontrast 5,77 -> 6,65).
+       BEWUSST NICHT gezogen, deklariert in KLASSENRAUM_AUSNAHME (render-smoke):
+         --ink #25302e, --muted #5f6d67, --stage-muted #8fb0a6 - gruenstichig, und
+         genau das ist der Charakter dieses Werkzeugs. Alle drei liegen ueber AA
+         (12,10 / 4,82 / 5,73), es gibt also keinen Lesbarkeitsgrund sie anzufassen.
+         --stage-2 #0c2420 - kein Fremdwert, sondern der dritte Stopp von
+         --gradient-stage im Tokensatz (dort als Literal, nicht als benanntes Token). */
+    --blue:#0c7aac; --blue-deep:#0a6690; --blue-deeper:#0a5578; --blue-050:#eef6fa; --blue-100:#dbe9f2;
+    --brand:var(--blue); --brand-text:#0a6690; --brand-deep:var(--blue-deep); --focus:var(--blue);
+    --brass:#b8863b; --brass-deep:#8a6220; --brass-deeper:#6f4e18;
+    --stage:#12332e; --stage-2:#0c2420; --stage-glow:#1a463f; --chalk:#f2ede0; --stage-muted:#8fb0a6;
+    --nA:#3f7357; --nB:#3c6a8c; --nC:#8a6220; --warn:#a4611c; --bad:#b5152b; --ok:#1e7a4a;
+    --serif:"Source Serif 4","Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,"Times New Roman",serif;
+    --sans:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --mono:"JetBrains Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{ font:16px/1.55 var(--sans); color:var(--ink); background:var(--paper); -webkit-font-smoothing:antialiased; }
+
+  /* ---- Topbar ---- */
+  .topbar{ position:sticky; top:0; z-index:40; background:rgba(243,239,230,.9); backdrop-filter:saturate(1.4) blur(8px); border-bottom:1px solid var(--line); }
+  .topbar-inner{ max-width:1040px; margin:0 auto; padding:12px 18px; display:flex; gap:14px; align-items:center; }
+  .brand{ font-family:var(--serif); font-weight:600; font-size:22px; letter-spacing:-.01em; color:var(--brand-text); }
+  .seg{ display:inline-flex; background:var(--paper-2); border:1px solid var(--line); border-radius:13px; padding:3px; gap:3px; }
+  .seg button{ border:none; background:transparent; color:var(--muted); padding:7px 18px; border-radius:10px; font:inherit; font-weight:600; cursor:pointer; transition:.15s; }
+  .seg button:hover:not(:disabled){ color:var(--ink); }
+  .seg button.active{ background:var(--card); color:var(--brand); box-shadow:0 1px 3px rgba(37,48,46,.12); }
+  .seg button.soon{ color:#a89d8c; cursor:default; }
+  .seg button.soon::after{ content:"bald"; font-size:9px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--brass-deep); background:rgba(184,134,59,.14); border-radius:6px; padding:1px 5px; margin-left:6px; vertical-align:1px; }
+  .spacer{flex:1}
+  .mark-btn{ width:38px; height:38px; border-radius:12px; border:none; background:linear-gradient(145deg,#c79a49,#9c7228); color:#1a1714;
+    font-family:var(--serif); font-weight:700; font-size:20px; display:grid; place-items:center; cursor:pointer;
+    box-shadow:0 3px 10px -3px rgba(140,100,30,.7); transition:transform .12s, box-shadow .12s; }
+  .mark-btn:hover{ transform:translateY(-1px); box-shadow:0 5px 14px -4px rgba(140,100,30,.85); }
+  .mark-btn:focus-visible{ outline:2px solid var(--brass); outline-offset:2px; }
+
+  /* ---- Buttons ---- */
+  button{ font:inherit; font-weight:500; cursor:pointer; border:1px solid var(--line); background:var(--card); color:var(--ink); padding:9px 15px; border-radius:11px; transition:border-color .15s, background .15s, color .15s; }
+  button:hover{ border-color:var(--brand); }
+  button:focus-visible{ outline:2px solid var(--focus); outline-offset:2px; }
+  button.primary{ background:var(--brand); border-color:var(--brand); color:#fff; font-weight:600; }
+  button.primary:hover{ background:var(--brand-deep); border-color:var(--brand-deep); }
+  button.ghost{ background:transparent; border-color:transparent; color:var(--muted); }
+  button.ghost:hover{ color:var(--ink); background:rgba(37,48,46,.05); }
+  button.mini{ padding:5px 11px; font-size:13px; border-radius:9px; }
+  button.del{ color:var(--bad); border-color:transparent; }
+  button.del:hover{ background:rgba(178,59,59,.09); border-color:rgba(178,59,59,.35); }
+
+  #storageWarn{ color:var(--warn); font-size:12.5px; font-weight:600; }
+
+  main{ max-width:1040px; margin:0 auto; padding:20px 18px 48px; }
+  h2{ font-family:var(--serif); font-weight:600; font-size:20px; margin:2px 0 14px; }
+  .muted{ color:var(--muted); }
+    /* Auf der Buehne gilt die Buehnen-Tonlage: --muted ist eine Papierfarbe und
+       stand dort bei 1,94:1 (TASK-0119). */
+    .stage-top .muted{ color:var(--stage-muted); }
+  .card{ background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px 20px; margin-bottom:16px; box-shadow:0 1px 2px rgba(37,48,46,.04); }
+  .row{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  select,textarea,input[type=text]{ font:inherit; padding:9px 12px; border:1px solid var(--line); border-radius:10px; color:var(--ink); background:var(--card); }
+  select:focus,textarea:focus,input[type=text]:focus{ outline:2px solid var(--focus); outline-offset:1px; border-color:var(--brand); }
+  textarea{ width:100%; min-height:76px; resize:vertical; }
+  label strong{font-weight:600}
+
+  /* ---- Roster ---- */
+  table{ width:100%; border-collapse:collapse; }
+  th{ font-size:11.5px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.08em; text-align:left; padding:6px 10px; border-bottom:1px solid var(--line); }
+  td{ padding:9px 10px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  tbody tr:last-child td{ border-bottom:none; }
+  tbody tr:hover{ background:rgba(184,134,59,.055); }
+  td:first-child{ font-weight:500; }
+  .niv{ display:inline-grid; place-items:center; width:27px; height:27px; border-radius:50%; font-size:12.5px; font-weight:700; color:#fff; cursor:pointer; user-select:none; transition:transform .1s; }
+  .niv:hover{ transform:scale(1.08); }
+  .niv.A{background:var(--nA)} .niv.B{background:var(--nB)} .niv.C{background:var(--nC)}
+  .chips{ display:flex; gap:6px; flex-wrap:wrap; }
+  .chip{ font-size:12.5px; background:var(--paper-2); border:1px solid var(--line); border-radius:999px; padding:3px 11px; color:var(--ink); }
+  details.nm summary{ cursor:pointer; font-size:13px; color:var(--brass-deep); font-weight:500; }
+  details.nm .list{ margin-top:7px; display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:3px 12px; max-height:150px; overflow:auto; border:1px solid var(--line); border-radius:10px; padding:9px; background:var(--paper); }
+  details.nm label{ font-size:13.5px; display:flex; gap:6px; align-items:center; }
+  .dsgvo{ color:var(--muted); font-size:12.5px; border-top:1px solid var(--line); margin-top:14px; padding-top:14px; }
+  .dsgvo strong{ color:var(--ink); }
+
+  /* ---- Bühne (Aufrufer) ---- */
+  #reveal{ position:relative; overflow:hidden; min-height:min(64vh,540px); border-radius:24px;
+    background:radial-gradient(120% 95% at 50% 34%, var(--stage-glow) 0%, var(--stage) 46%, var(--stage-2) 100%);
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:64px 24px;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.06), 0 26px 60px -30px rgba(10,32,28,.75); }
+  #reveal::after{ content:""; position:absolute; inset:0; pointer-events:none;
+    background:radial-gradient(70% 55% at 50% 42%, transparent 55%, rgba(6,20,18,.5) 100%); }
+  .stage-top{ position:absolute; top:0; left:0; right:0; z-index:2; display:flex; justify-content:space-between; gap:12px;
+    padding:18px 22px; font-size:13px; color:var(--stage-muted); letter-spacing:.02em; }
+  .stage-top #aufKlasse{ font-family:var(--serif); font-size:16px; color:var(--chalk); margin-right:6px; }
+  #revealName{ position:relative; z-index:2; font-family:var(--serif); font-weight:600; color:var(--chalk);
+    line-height:1.02; text-align:center; font-size:clamp(3rem,13vw,9rem); letter-spacing:-.015em;
+    text-shadow:0 2px 34px rgba(0,0,0,.4); transition:opacity .22s, filter .22s, transform .22s; }
+  #revealName.rolling{ opacity:.45; filter:blur(.6px); transform:scale(.99); }
+  #revealName.empty{ font-style:italic; font-weight:400; color:var(--stage-muted); font-size:clamp(1.3rem,4vw,2.1rem); text-shadow:none; }
+  #revealMeta{ position:relative; z-index:2; color:var(--stage-muted); }
+  .stage-bottom{ position:absolute; bottom:0; left:0; right:0; z-index:2; display:flex; flex-direction:column; align-items:center; gap:7px; padding:16px 22px; }
+  .stage-label{ font-size:11.5px; text-transform:uppercase; letter-spacing:.1em; color:var(--stage-muted); }
+  #reveal .chip{ background:rgba(242,237,224,.09); border:1px solid rgba(242,237,224,.16); color:var(--stage-muted); }
+  #reveal .chips{ justify-content:center; max-height:64px; overflow:hidden; }
+  .controls{ display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin:18px 0 4px; }
+  .controls button{ padding:13px 24px; font-size:17px; border-radius:13px; }
+
+  /* ---- Dev-Drawer (State) ---- */
+  .drawer{ background:#0c2420; color:#cfe0d8; border:1px solid #1c3a34; border-radius:12px; padding:12px 14px; margin-bottom:16px; font:13px/1.5 ui-monospace,Menlo,Consolas,monospace; }
+  .drawer pre{ margin:0; white-space:pre-wrap; word-break:break-word; }
+  .st-grp{ margin-bottom:8px; } .st-grp b{ color:#eef4f0; }
+  .st-pass{ color:#7fd39b; } .st-fail{ color:#f0968f; }
+
+  /* ---- Verwalten-Overlay (hinter dem K-Token) ---- */
+  .overlay{ position:fixed; inset:0; background:rgba(18,52,48,.5); backdrop-filter:blur(3px); display:flex; align-items:flex-start; justify-content:center; z-index:90; padding:24px 16px; overflow:auto; }
+  .overlay-sheet{ background:var(--paper); border:1px solid var(--line); border-radius:20px; width:min(920px,100%); margin:auto; box-shadow:0 30px 70px -24px rgba(10,32,28,.55); padding:20px 22px 10px; }
+  .overlay-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+  .overlay-head h2{ margin:0; }
+
+  /* ---- Modal ---- */
+  .modal-overlay{ position:fixed; inset:0; background:rgba(18,52,48,.5); backdrop-filter:blur(3px); display:flex; align-items:center; justify-content:center; z-index:100; padding:20px; }
+  .modal-box{ background:var(--card); border:1px solid var(--line); border-radius:18px; padding:22px 24px; width:min(420px,100%); box-shadow:0 30px 60px -20px rgba(10,32,28,.5); }
+  #modalMsg{ font-family:var(--serif); font-size:18px; margin-bottom:14px; color:var(--ink); }
+  #modalInput{ width:100%; margin-bottom:16px; }
+  .modal-actions{ display:flex; gap:10px; justify-content:flex-end; }
+
+  /* ---- Gruppenmixer ---- */
+  .grp-controls{ display:flex; flex-direction:column; gap:14px; }
+  .grp-row{ display:flex; gap:18px; align-items:flex-end; flex-wrap:wrap; }
+  .ctl{ display:flex; flex-direction:column; gap:6px; }
+  .ctl-lab{ font-size:11.5px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); font-weight:600; }
+  .ctl.chk{ flex-direction:row; align-items:center; gap:7px; font-size:14px; padding-bottom:8px; }
+  .ctl-info{ font-size:13px; align-self:flex-end; padding-bottom:8px; }
+  #grpSizeVal{ width:64px; text-align:center; }
+  .seg2{ display:inline-flex; background:var(--paper-2); border:1px solid var(--line); border-radius:11px; padding:3px; gap:3px; }
+  .seg2 button{ border:none; background:transparent; color:var(--muted); padding:7px 14px; border-radius:8px; font:inherit; font-weight:600; font-size:14px; cursor:pointer; }
+  .seg2 button:hover{ color:var(--ink); border-color:transparent; }
+  .seg2 button.active{ background:var(--card); color:var(--brand); box-shadow:0 1px 3px rgba(37,48,46,.12); }
+  .grp-actions{ display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; border-top:1px solid var(--line); padding-top:14px; }
+  .grp-seed input{ width:82px; text-transform:uppercase; font-family:var(--mono); letter-spacing:.14em; text-align:center; }
+  .grp-roles summary{ cursor:pointer; font-weight:600; color:var(--brand); font-size:14px; }
+  .role-picker{ display:flex; flex-wrap:wrap; gap:8px 12px; margin-top:10px; }
+  .role-picker label{ display:flex; gap:6px; align-items:center; font-size:13.5px; background:var(--paper); border:1px solid var(--line); border-radius:999px; padding:4px 12px; cursor:pointer; }
+  .grp-hint{ font-size:12.5px; }
+  .grp-infeasible{ border-color:rgba(178,59,59,.4); background:rgba(178,59,59,.06); color:var(--bad); font-weight:500; }
+  .grp-movehint{ font-size:12.5px; margin:2px 2px 12px; }
+  .grp-empty{ text-align:center; padding:48px 20px; font-style:italic; }
+
+  .grp-board{ display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:16px; }
+  .grp-card{ background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px 16px; box-shadow:0 1px 2px rgba(37,48,46,.05); cursor:pointer;
+    transition:border-color .15s, box-shadow .15s; animation:cardIn .34s cubic-bezier(.16,1,.3,1) both; }
+  @keyframes cardIn{ from{ opacity:0; transform:translateY(8px) scale(.985); } to{ opacity:1; transform:none; } }
+  .grp-card:hover{ border-color:var(--brand); }
+  .grp-card.target{ border-color:var(--brand); box-shadow:0 0 0 3px var(--blue-100); }
+  .grp-card.bad{ border-color:rgba(178,59,59,.5); }
+  .grp-card h3{ font-family:var(--serif); font-size:16px; margin:0 0 10px; display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+  .grp-card h3 .sz{ font-size:12px; color:var(--muted); font-weight:400; }
+  ul.grp-mem{ margin:0; padding:0; display:flex; flex-direction:column; gap:5px; }
+  .grp-mem li{ list-style:none; display:flex; align-items:center; gap:8px; padding:5px 8px; border-radius:9px; border:1px solid transparent; cursor:pointer; }
+  .grp-mem li:hover{ background:var(--paper); }
+  .grp-mem li.sel{ background:var(--blue-050); border-color:var(--brand); }
+  .grp-mem li.bad{ background:rgba(178,59,59,.08); }
+  .grp-mem .dot{ width:23px; height:23px; border-radius:50%; display:grid; place-items:center; font-size:12px; font-weight:700; color:#fff; flex:none; background:var(--brand); }
+  .grp-mem .nm{ flex:1; font-size:14.5px; }
+  /* Amt: Beamer-Lesbarkeit (QA 2026-07-30, Befund 3) — groesser, fett, Brand-Ton auf hellem Brand-Traeger */
+  .grp-mem .role{ font-size:13px; font-weight:700; color:var(--blue-deeper); background:var(--blue-100); border-radius:999px; padding:1px 8px; white-space:nowrap; }
+  .grp-mem .flag{ color:var(--bad); font-size:13px; cursor:help; }
+
+  /* Aktionszeile (Voreinstellungen im Modal versteckt) */
+  .grp-bar{ display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+  .grp-callinfo{ background:var(--stage); border:1px solid var(--stage-glow); color:var(--chalk); border-radius:12px; padding:9px 14px; margin-bottom:12px; font-size:14.5px; }
+  /* Gruppen-Aufruf „Bühne" (Bühnen-Grün, wie die Aufrufer-Bühne): aufgerufene Karte groß + Rampenlicht, übrige treten dunkel/entsättigt zurück */
+  .grp-board.calling{ background:radial-gradient(ellipse 125% 92% at 50% 44%, rgba(18,52,48,.16), rgba(18,52,48,0) 70%); border-radius:18px; }
+  .grp-board.calling .grp-card{ transition:transform .28s cubic-bezier(.16,1,.3,1), box-shadow .28s, opacity .28s, filter .28s; }
+  .grp-board.calling .grp-card:not(.spotlight){ opacity:.16; filter:grayscale(.72); transform:scale(.95); }
+  .grp-card.spotlight{ position:relative; z-index:3; transform:scale(1.07); border-color:var(--stage);
+    box-shadow:0 0 0 4px var(--stage), 0 0 34px 6px rgba(26,70,63,.55), 0 22px 46px -14px rgba(12,36,32,.6);
+    animation:spotIn .36s cubic-bezier(.16,1,.3,1) both; }
+  @keyframes spotIn{ from{ transform:scale(.97); } to{ transform:scale(1.07); } }
+  .grp-card.spotlight h3{ font-size:21px; }
+  .grp-card.spotlight .grp-mem .nm{ font-size:16.5px; }
+  .grp-card.spotlight .grp-mem .dot{ width:26px; height:26px; font-size:13px; }
+  .grp-card.spotlight .grp-mem .role{ font-size:14.5px; }
+  /* Ämter-Chips mit Löschen; Sitzungs-Ämter markiert */
+  .role-item{ display:inline-flex; align-items:center; gap:4px; background:var(--paper); border:1px solid var(--line); border-radius:999px; padding:3px 6px 3px 11px; }
+  .role-item label{ display:flex; gap:6px; align-items:center; font-size:13.5px; background:none; border:none; padding:0; cursor:pointer; }
+  .role-item.temp{ border-style:dashed; border-color:var(--brass); }
+  .role-del{ border:none; background:none; color:var(--muted); padding:2px 6px; border-radius:999px; font-size:12px; line-height:1; }
+  .role-del:hover{ color:var(--bad); background:rgba(178,59,59,.09); }
+
+  /* ---- Anwesenheit im Gruppen-Einstellungs-Modal ---- */
+  .pres-list{ display:flex; flex-wrap:wrap; gap:8px 10px; }
+  .pres-list label{ display:flex; gap:8px; align-items:center; font-size:14.5px; background:var(--paper); border:1px solid var(--line); border-radius:999px; padding:6px 14px; cursor:pointer; user-select:none; }
+  .pres-list label:hover{ border-color:var(--brand); }
+  .pres-list label.off{ border-style:dashed; border-color:var(--brass); background:var(--paper-2); }
+  .pres-list label.off .pn{ text-decoration:line-through; }
+  .pres-list input{ width:17px; height:17px; flex:none; }
+  .pres-empty{ font-style:italic; font-size:13.5px; }
+
+  /* ---- Gruppenpuzzle (nutzt die Karten des Gruppenmixers) ---- */
+  #pzK{ width:64px; text-align:center; }
+  .pz-dot{ width:23px; height:23px; border-radius:50%; display:inline-grid; place-items:center; font:700 12px/1 var(--sans); color:#fff; flex:none; background:var(--brand); }
+  .grp-card h3 .pz-h{ display:flex; align-items:center; gap:8px; min-width:0; }
+  .grp-card.spotlight .pz-dot{ width:26px; height:26px; font-size:13px; }
+  .pz-miss{ margin-top:9px; font-size:13px; font-weight:600; color:var(--bad); }
+  .pz-none{ list-style:none; font-style:italic; color:var(--muted); font-size:14px; padding:5px 8px; }
+  .pz-topics{ display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:8px 14px; margin-top:14px; }
+  .pz-topics label{ display:flex; align-items:center; gap:8px; font-size:14px; }
+  .pz-topics input{ flex:1; min-width:0; }
+
+  /* ---- Timer (Popup unten rechts, in jeder Ansicht) ---- */
+  .timer-btn{ display:inline-flex; align-items:center; gap:7px; height:38px; padding:0 13px; border-radius:12px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .timer-btn.run{ background:var(--stage); border-color:var(--stage); color:var(--chalk); }
+  .timer-btn.over{ background:var(--bad); border-color:var(--bad); color:#fff; }
+  .timer-panel{ position:fixed; right:18px; bottom:18px; z-index:80; width:min(390px,calc(100vw - 24px)); max-height:calc(100vh - 90px); overflow:auto;
+    background:var(--card); border:1px solid var(--line); border-radius:18px; padding:14px 16px 16px; box-shadow:0 26px 60px -22px rgba(10,32,28,.6);
+    display:flex; flex-direction:column; gap:10px; }
+  .timer-head{ display:flex; align-items:center; gap:6px; }
+  .timer-title{ font-family:var(--serif); font-size:18px; font-weight:600; }
+  .timer-panel select{ width:100%; }
+  .timer-phase{ font-size:14.5px; font-weight:600; color:var(--brand-text); min-height:22px; text-align:center; }
+  .timer-clock{ font-family:var(--mono); font-weight:700; font-size:64px; line-height:1; text-align:center; letter-spacing:-.02em; font-variant-numeric:tabular-nums; color:var(--ink); padding:4px 0; }
+  .timer-panel.warn .timer-clock{ color:var(--warn); }
+  .timer-panel.over .timer-clock{ color:var(--bad); animation:timerBlink 1.1s ease-in-out infinite; }
+  @keyframes timerBlink{ 0%,100%{ opacity:1; } 50%{ opacity:.35; } }
+  .timer-bar{ height:8px; border-radius:999px; background:var(--paper-2); overflow:hidden; flex:none; }
+  #timerBarFill{ height:100%; width:0; background:var(--brand); border-radius:999px; }
+  .timer-panel.warn #timerBarFill{ background:var(--warn); }
+  .timer-panel.over #timerBarFill{ background:var(--bad); }
+  .timer-note{ font-size:13.5px; color:var(--muted); min-height:21px; text-align:center; }
+  .timer-ctl{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; align-items:center; }
+  .timer-ctl .primary{ min-width:112px; padding:11px 18px; font-size:16px; }
+  .timer-steps{ display:flex; flex-wrap:wrap; gap:6px; justify-content:center; }
+  .timer-steps .chip.cur{ background:var(--blue-100); border-color:var(--brand); color:var(--blue-deeper); font-weight:700; }
+  .timer-steps .chip.past{ color:var(--muted); text-decoration:line-through; }
+  .timer-edit summary{ cursor:pointer; font-size:13.5px; font-weight:600; color:var(--brand-text); }
+  .timer-edit-row{ display:flex; gap:6px; align-items:center; margin-top:8px; font-size:13.5px; }
+  .timer-edit-row input.nm{ flex:1; min-width:0; }
+  .timer-edit-row input.mn{ width:62px; text-align:center; }
+  .timer-edit-acts{ display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  .timer-opt{ display:flex; gap:8px; align-items:center; font-size:13.5px; margin-top:8px; }
+  .timer-lock{ font-size:12.5px; color:var(--muted); margin:8px 0 0; }
+  /* Groß für den Beamer: Bühnen-Grün wie beim Aufrufer */
+  .timer-panel.big{ top:0; left:0; right:0; bottom:0; width:auto; max-height:none; border-radius:0; border:none; z-index:85; justify-content:center; align-items:center; gap:20px; padding:70px 28px 28px;
+    background:radial-gradient(120% 95% at 50% 34%, var(--stage-glow) 0%, var(--stage) 46%, var(--stage-2) 100%); }
+  .timer-panel.big .timer-head{ position:absolute; top:14px; left:18px; right:18px; }
+  .timer-panel.big .timer-title{ color:var(--chalk); }
+  .timer-panel.big button.ghost{ color:var(--stage-muted); }
+  .timer-panel.big button.ghost:hover{ color:var(--chalk); background:rgba(242,237,224,.1); }
+  .timer-panel.big .timer-row, .timer-panel.big .timer-edit{ display:none; }
+  .timer-panel.big .timer-phase{ color:var(--chalk); font-family:var(--serif); font-size:clamp(1.5rem,3.6vw,2.8rem); }
+  .timer-panel.big .timer-clock{ color:var(--chalk); font-size:clamp(5rem,24vw,17rem); }
+  .timer-panel.big.warn .timer-clock{ color:var(--brass); }
+  .timer-panel.big.over .timer-clock{ color:var(--chalk); }
+  .timer-panel.big .timer-bar{ width:min(900px,86vw); height:12px; background:rgba(242,237,224,.14); }
+  .timer-panel.big #timerBarFill{ background:var(--chalk); }
+  .timer-panel.big.warn #timerBarFill{ background:var(--brass); }
+  .timer-panel.big .timer-note{ color:var(--stage-muted); font-size:19px; }
+  .timer-panel.big .timer-steps .chip{ background:rgba(242,237,224,.09); border-color:rgba(242,237,224,.16); color:var(--stage-muted); font-size:15px; padding:5px 14px; }
+  .timer-panel.big .timer-steps .chip.cur{ background:var(--chalk); border-color:var(--chalk); color:var(--stage); }
+
+  @media (max-width:560px){
+    header{ padding-top:20px; } header .sub{ margin-left:0; }
+    main{ padding:16px 14px 40px; } .card{ padding:16px; }
+    #reveal{ min-height:56vh; padding:56px 18px; }
+    .grp-board{ grid-template-columns:1fr 1fr; gap:10px; }
+  }
+  @media (prefers-reduced-motion:reduce){ *{ animation:none!important; transition:none!important; } }
+  [hidden]{display:none !important}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <span class="brand">Klassenraum</span>
+    <div class="seg" id="modeSeg">
+      <button data-view="aufrufer" class="active">Aufrufer</button>
+      <button data-view="gruppen">Gruppen</button>
+      <button data-view="puzzle">Gruppenpuzzle</button>
+    </div>
+    <span class="spacer"></span>
+    <span id="storageWarn" hidden>⚠ Speichern blockiert — via Server öffnen, dann bleibt die Klasse erhalten</span>
+    <button id="btnTimer" class="timer-btn" title="Timer und Stoppuhr" aria-label="Timer öffnen oder schließen">⏱ <span id="timerMini">Timer</span></button>
+    <button id="btnManage" class="mark-btn" title="Klasse verwalten" aria-label="Klasse verwalten">K</button>
+  </div>
+</header>
+
+<main>
+  <div id="selftestPanel" class="drawer" hidden><div id="selftestOut"></div></div>
+  <div id="statePanel" class="drawer" hidden><pre id="stateDump"></pre></div>
+
+  <!-- ============ OVERLAY: VERWALTEN (hinter dem K-Token) ============ -->
+  <div id="manageOverlay" class="overlay" hidden>
+   <div class="overlay-sheet">
+    <div class="overlay-head">
+      <h2>Klasse verwalten</h2>
+      <button id="btnManageClose" class="ghost mini">Schließen ✕</button>
+    </div>
+  <section id="view-verwalten">
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <div class="row">
+          <strong>Klasse</strong>
+          <select id="classSelect"></select>
+          <button id="btnNewClass" class="mini">＋ Neue Klasse</button>
+          <button id="btnRenameClass" class="mini ghost">Umbenennen</button>
+          <button id="btnDeleteClass" class="mini del">Löschen</button>
+        </div>
+        <div class="row">
+          <button id="btnExport" class="mini ghost">Export</button>
+          <button id="btnImport" class="mini ghost">Import</button>
+          <input id="fileImport" type="file" accept="application/json" hidden>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Schüler:innen <span class="muted" id="rosterCount"></span></h2>
+      <textarea id="bulkNames" placeholder="Namen einfügen — eine:r pro Zeile, dann „Hinzufügen“"></textarea>
+      <div class="row" style="margin-top:10px; justify-content:space-between">
+        <button id="btnBulkAdd" class="primary mini">Hinzufügen</button>
+        <button id="btnAllPresent" class="mini ghost">Anwesenheit zurücksetzen (alle da)</button>
+      </div>
+      <div style="overflow-x:auto; margin-top:6px">
+      <table>
+        <thead><tr>
+          <th>Name</th><th id="thNiveau" title="Grober Gruppierungs-Hinweis, keine Note">Niveau</th>
+          <th>nie mit …</th><th>muss mit …</th><th>anwesend</th><th></th>
+        </tr></thead>
+        <tbody id="rosterBody"></tbody>
+      </table>
+      </div>
+      <p class="muted" style="font-size:13px" id="hintRosterNiveau">
+        Niveau = 3 grobe Stufen (A/B/C), Klick zum Wechseln — Gruppierungs-Hinweis, <em>nicht</em> Note.
+        „anwesend“ ist flüchtig (Stundensache, wird nicht gespeichert). Niveau, „nie mit“ und „muss mit“ nutzt der Gruppenmixer (Modus „Gruppen“).
+      </p>
+      <p class="muted" style="font-size:13px" id="hintRosterPlain" hidden>
+        „anwesend“ ist flüchtig (Stundensache, wird nicht gespeichert) — im Modus „Gruppen“ auch unter „⚙ Einstellungen“ korrigierbar.
+        „nie mit“ und „muss mit“ nutzt der Gruppenmixer (Modus „Gruppen“).
+      </p>
+      <div class="dsgvo">
+        <strong>Datenschutz:</strong> Namen, <span id="dsgvoNiveau">Niveau, </span>„nie mit“ / „muss mit“ und gespeicherte Gruppeneinteilungen liegen
+        ausschließlich lokal in diesem Browser (kein Server, kein Konto, keine Übertragung). Auf geteilten Geräten
+        (Beamer/Klassen-PC) nach Gebrauch löschen — „Alle Daten löschen“ entfernt auch die Einteilungen.
+        <button id="btnDeleteAll" class="mini del" style="margin-left:8px">Alle Daten löschen</button>
+      </div>
+    </div>
+  </section>
+   </div>
+  </div>
+
+  <!-- ============ MODUS: AUFRUFER ============ -->
+  <section id="view-aufrufer">
+    <div id="reveal">
+      <div class="stage-top">
+        <span><span id="aufKlasse"></span><span id="aufPresent" class="muted"></span></span>
+        <span id="aufRound"></span>
+      </div>
+      <div id="revealName" class="empty">Noch niemand gezogen</div>
+      <div id="revealMeta"></div>
+      <div class="stage-bottom">
+        <span class="stage-label">Schon dran <span id="calledCount"></span></span>
+        <div id="calledList" class="chips"></div>
+      </div>
+    </div>
+    <div class="controls">
+      <button id="btnDraw" class="primary">Nächste:r ziehen</button>
+      <button id="btnSkip">Überspringen</button>
+      <button id="btnResetRound" class="ghost">Runde zurücksetzen</button>
+    </div>
+  </section>
+
+  <!-- ============ MODUS: GRUPPEN ============ -->
+  <section id="view-gruppen" hidden>
+    <div class="card grp-bar">
+      <div class="row">
+        <button id="btnGrpSettings" class="ghost" title="Modus, Größe, Anwesenheit, Ämter">⚙ Einstellungen</button>
+        <button id="btnMix" class="primary">Gruppen mischen</button>
+        <button id="btnReroll" class="ghost" title="neue Zusammenstellung">Neu würfeln 🎲</button>
+        <button id="btnGrpCall" class="ghost" title="eine Gruppe zufällig aufrufen">Gruppe aufrufen</button>
+      </div>
+      <div class="row grp-seed">
+        <span class="stage-label">Code</span>
+        <input id="grpSeedIn" type="text" maxlength="6" placeholder="——" aria-label="Seed-Code">
+        <button id="btnSeedApply" class="mini ghost">anwenden</button>
+      </div>
+    </div>
+    <div id="grpCallInfo" class="grp-callinfo" hidden></div>
+    <div id="grpSeedHint" class="grp-hint muted" hidden></div>
+    <div id="grpInfeasible" class="card grp-infeasible" hidden></div>
+    <div id="grpMoveHint" class="grp-movehint muted" hidden>Kopf antippen, dann eine <strong>andere Person</strong> antippen (Tausch) oder freie <strong>Gruppenfläche</strong> antippen (verschieben).</div>
+    <div id="grpBoard" class="grp-board" aria-live="polite"></div>
+    <div id="grpEmpty" class="grp-empty muted">Noch keine Einteilung — „Gruppen mischen".</div>
+
+    <!-- Einstellungs-Modal (Voreinstellungen versteckt) -->
+    <div id="grpSettings" class="overlay" hidden>
+      <div class="overlay-sheet">
+        <div class="overlay-head"><h2>Gruppen-Einstellungen</h2><button id="btnGrpSettingsClose" class="primary mini">Fertig ✓</button></div>
+        <div class="card">
+          <div class="grp-row">
+            <div class="ctl" id="ctlGrpMode">
+              <span class="ctl-lab">Modus</span>
+              <div class="seg2" id="grpMode">
+                <button data-mode="hetero" class="active" title="Niveaus gemischt (leistungsheterogen)">gemischt</button>
+                <button data-mode="homo" title="Niveaus je Gruppe ähnlich (leistungshomogen)">ähnlich</button>
+                <button data-mode="zufaellig" title="rein zufällig">zufällig</button>
+              </div>
+            </div>
+            <div class="ctl">
+              <span class="ctl-lab">Einteilen nach</span>
+              <div class="seg2" id="grpBy">
+                <button data-by="count" class="active" title="feste Anzahl Gruppen">Anzahl</button>
+                <button data-by="size" title="feste Größe je Gruppe">Größe</button>
+              </div>
+            </div>
+            <div class="ctl">
+              <span class="ctl-lab" id="grpValLab">Anzahl Gruppen</span>
+              <input id="grpSizeVal" type="text" inputmode="numeric" value="4" aria-label="Wert">
+            </div>
+            <label class="ctl chk"><input type="checkbox" id="grpOnlyPresent" checked> nur Anwesende</label>
+            <span class="ctl-info muted" id="grpCountInfo"></span>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Anwesenheit <span class="muted" id="grpPresentCount"></span></h2>
+          <div id="grpPresentList" class="pres-list"></div>
+          <div class="row" style="margin-top:12px">
+            <button id="btnGrpAllPresent" class="mini">Alle da</button>
+            <button id="btnGrpNonePresent" class="mini ghost">Alle abwesend</button>
+          </div>
+          <p class="muted" style="font-size:12.5px; margin:8px 0 0">Häkchen weg = fehlt heute. Wirkt sofort auf „nur Anwesende“ und den Aufrufer; flüchtig (wird nicht gespeichert). Eine bestehende Einteilung bleibt stehen — erst neu mischen zieht die Änderung.</p>
+        </div>
+        <div class="card">
+          <h2>Ämter / Rollen</h2>
+          <div id="rolePicker" class="role-picker"></div>
+          <div class="row" style="margin-top:10px">
+            <input id="roleAdd" type="text" placeholder="neues Amt …">
+            <button id="btnRoleAdd" class="mini">＋ Amt</button>
+            <button id="btnRoleAddTemp" class="mini ghost" title="besteht nur bis zum Schließen des Tools">＋ nur Sitzung</button>
+            <button id="btnRoleReset" class="mini ghost" style="margin-left:auto">Standard-Ämter</button>
+          </div>
+          <p class="muted" style="font-size:12.5px; margin:8px 0 0">Angehakte Ämter werden je Gruppe vergeben; übrige Köpfe = „Mitarbeiter:in". „Nur Sitzung"-Ämter verschwinden beim Schließen des Tools.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ MODUS: GRUPPENPUZZLE ============ -->
+  <section id="view-puzzle" hidden>
+    <div class="card grp-bar">
+      <div class="row">
+        <button id="btnPzSettings" class="ghost" title="Themen und Anwesenheit">⚙ Einstellungen</button>
+        <button id="btnPzMix" class="primary">Puzzle mischen</button>
+        <button id="btnPzTimer" class="ghost" title="Timer mit den Phasen des Gruppenpuzzles öffnen">⏱ Phasen-Timer</button>
+      </div>
+      <div class="seg2" id="pzView" role="group" aria-label="Ansicht">
+        <button data-pz="stamm" class="active">Stammgruppen</button>
+        <button data-pz="experten">Expertengruppen</button>
+      </div>
+      <div class="row grp-seed">
+        <span class="stage-label">Code</span>
+        <input id="pzSeedIn" type="text" maxlength="6" placeholder="——" aria-label="Code des Gruppenpuzzles">
+        <button id="btnPzSeedApply" class="mini ghost">anwenden</button>
+      </div>
+    </div>
+    <div id="pzInfo" class="grp-callinfo" hidden></div>
+    <div id="pzSeedHint" class="grp-hint muted" hidden></div>
+    <div id="pzInfeasible" class="card grp-infeasible" hidden></div>
+    <div id="pzMoveHint" class="grp-movehint muted" hidden>Kopf antippen, dann eine <strong>andere Person</strong> antippen (beide tauschen Stammgruppe und Thema) oder freie <strong>Gruppenfläche</strong> antippen (verschieben).</div>
+    <div id="pzBoard" class="grp-board" aria-live="polite"></div>
+    <div id="pzEmpty" class="grp-empty muted">Noch kein Gruppenpuzzle — „Puzzle mischen".</div>
+
+    <div id="pzSettings" class="overlay" hidden>
+      <div class="overlay-sheet">
+        <div class="overlay-head"><h2>Gruppenpuzzle-Einstellungen</h2><button id="btnPzSettingsClose" class="primary mini">Fertig ✓</button></div>
+        <div class="card">
+          <div class="grp-row">
+            <div class="ctl">
+              <span class="ctl-lab">Anzahl Themen</span>
+              <input id="pzK" type="text" inputmode="numeric" value="4" aria-label="Anzahl Themen">
+            </div>
+            <span class="ctl-info muted" id="pzCountInfo"></span>
+          </div>
+          <div id="pzTopics" class="pz-topics"></div>
+          <p class="muted" style="font-size:12.5px; margin:10px 0 0">2 bis 8 Themen, Namen sind freiwillig. Jede Stammgruppe bekommt für jedes Thema eine Person. Geht die Klasse nicht glatt auf, teilen sich einzelne Paare ein Thema (Tandem) — so fehlt keiner Stammgruppe ein Thema. „nie mit“ und „muss mit“ gelten für die Stammgruppen. Eine bestehende Einteilung bleibt stehen — erst neu mischen zieht die Änderung.</p>
+        </div>
+        <div class="card">
+          <h2>Anwesenheit <span class="muted" id="pzPresentCount"></span></h2>
+          <div id="pzPresentList" class="pres-list"></div>
+          <div class="row" style="margin-top:12px">
+            <button id="btnPzAllPresent" class="mini">Alle da</button>
+            <button id="btnPzNonePresent" class="mini ghost">Alle abwesend</button>
+          </div>
+          <p class="muted" style="font-size:12.5px; margin:8px 0 0">Häkchen weg = fehlt heute. Gemischt werden nur die Anwesenden; flüchtig (wird nicht gespeichert).</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ============ TIMER (Popup, in jeder Ansicht) ============ -->
+<div id="timerPanel" class="timer-panel" role="dialog" aria-label="Timer" hidden>
+  <div class="timer-head">
+    <span class="timer-title">Timer</span>
+    <span class="spacer"></span>
+    <button id="btnTimerSound" class="ghost mini" title="Ton an oder aus" aria-pressed="true">🔔 Ton an</button>
+    <button id="btnTimerBig" class="ghost mini" title="Groß für den Beamer">⤢ Groß</button>
+    <button id="btnTimerClose" class="ghost mini" title="Schließen — der Timer läuft weiter" aria-label="Timer schließen">✕</button>
+  </div>
+  <div class="timer-row"><select id="timerPreset" aria-label="Methode"></select></div>
+  <div id="timerPhase" class="timer-phase"></div>
+  <div id="timerClock" class="timer-clock">05:00</div>
+  <div class="timer-bar"><div id="timerBarFill"></div></div>
+  <div id="timerNote" class="timer-note" aria-live="polite"></div>
+  <div class="timer-ctl">
+    <button id="btnTimerStart" class="primary">Start</button>
+    <button id="btnTimerNext" title="Diese Phase beenden und zur nächsten gehen">Überspringen</button>
+    <button id="btnTimerMinus" class="mini" title="eine Minute weniger">−1 min</button>
+    <button id="btnTimerPlus" class="mini" title="eine Minute mehr">+1 min</button>
+    <button id="btnTimerReset" class="ghost mini">Zurücksetzen</button>
+  </div>
+  <div id="timerSteps" class="timer-steps"></div>
+  <details id="timerEdit" class="timer-edit">
+    <summary>Phasen, Zeiten und Töne anpassen</summary>
+    <div id="timerEditRows"></div>
+    <div class="timer-edit-acts">
+      <button id="btnTimerAddPhase" class="mini">＋ Phase</button>
+      <button id="btnTimerDefault" class="mini ghost">Standard-Zeiten</button>
+      <button id="btnTimerTest" class="mini ghost">Ton testen</button>
+    </div>
+    <p id="timerLock" class="timer-lock" hidden>Phasen lassen sich nur ändern, solange der Timer nicht läuft — erst „Zurücksetzen“.</p>
+    <label class="timer-opt"><input type="checkbox" id="timerWarn"> Vorwarnton eine Minute vor Schluss</label>
+    <label class="timer-opt"><input type="checkbox" id="timerAuto"> Nächste Phase automatisch starten</label>
+  </details>
+</div>
+
+<div id="modal" class="modal-overlay" hidden>
+  <div class="modal-box">
+    <div id="modalMsg"></div>
+    <input id="modalInput" type="text" hidden>
+    <div class="modal-actions">
+      <button id="modalCancel" class="ghost">Abbrechen</button>
+      <button id="modalOk" class="primary">OK</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ===========================================================================
+   Klassenraum-Tools — Sonstiges-Linie (DEC-0071, TASK-0105).
+   Eine selbstenthaltende Offline-HTML: Klassen-Rückgrat + Aktion Zufallsaufrufer.
+   Fairness-Kern (core) + Datenmodell (model) sind rein und test-first geprüft
+   (runSelfTests(), eigener Runner tools/sonstiges-tests/run.cjs).
+   Persistiert: classes + activeId (localStorage).  Flüchtig: Anwesenheit + Runde.
+   =========================================================================== */
+
+// ---------- Fairness-Kern (rein) ----------
+const core = {
+  shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); const tmp=a[i]; a[i]=a[j]; a[j]=tmp; } return a; },
+  makeRound(ids){ return { called:[], pool: core.shuffle(ids.slice()) }; },
+  draw(round){ if(round.pool.length===0) return null; const id=round.pool.pop(); round.called.push(id); return id; },
+  // Deterministischer PRNG (mulberry32): gleicher Seed -> gleiche Folge. Reproduzierbarer Mix.
+  mulberry32(seed){ let a=(seed>>>0)||1; return function(){ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; },
+  // Fisher-Yates mit injiziertem rng() -> geseedet, deterministisch.
+  seededShuffle(a, rng){ const r=a.slice(); for(let i=r.length-1;i>0;i--){ const j=Math.floor(rng()*(i+1)); const tmp=r[i]; r[i]=r[j]; r[j]=tmp; } return r; }
+};
+
+// ---------- Datenmodell (rein) ----------
+// Zentraler Normalisierer: jeder Eintrittspunkt (Boot-Load, Import, Bulk-Add, Seed)
+// laesst Schueler hierdurch laufen, damit alte Daten ohne mussMit/nieMit nicht crashen.
+function normStudent(s){
+  s = s || {};
+  return {
+    id: s.id, name: s.name!=null ? s.name : '?',
+    niveau: (s.niveau==='A'||s.niveau==='B'||s.niveau==='C') ? s.niveau : 'B',
+    nieMit: Array.isArray(s.nieMit) ? s.nieMit.slice() : [],
+    mussMit: Array.isArray(s.mussMit) ? s.mussMit.slice() : []
+  };
+}
+const model = {
+  // symmetrische Toggle-Helfer: setzt/entfernt beide Richtungen zugleich.
+  _toggleRel(cls, rel, aId, bId){
+    const a=cls.students.find(s=>s.id===aId), b=cls.students.find(s=>s.id===bId);
+    if(!a||!b||aId===bId) return;
+    if(!Array.isArray(a[rel])) a[rel]=[]; if(!Array.isArray(b[rel])) b[rel]=[];
+    if(a[rel].includes(bId)){ a[rel]=a[rel].filter(x=>x!==bId); b[rel]=b[rel].filter(x=>x!==aId); }
+    else { a[rel].push(bId); b[rel].push(aId); }
+  },
+  toggleNieMit(cls, aId, bId){ model._toggleRel(cls,'nieMit',aId,bId); },
+  toggleMussMit(cls, aId, bId){ model._toggleRel(cls,'mussMit',aId,bId); }
+};
+
+// ---------- Gruppier-Kern (CSP, rein) — TASK-0106 ----------
+// Reine Funktion. mixGroups({students, size|count, mode, seed}) -> {groups, unassigned, infeasible}.
+// Constraint-Priorität (verbindlich): 1) HART mussMit-Cluster zusammen + nieMit getrennt;
+// 2) weich gleiche Größe (±1 Wunsch, darf zugunsten der Härten abweichen);
+// 3) Balance (hetero streut Niveau, homo bündelt) best-effort nach den Härten.
+// Vollständige Suche (Backtracking), seed-geordnet. infeasible NUR bei Hart-Widerspruch.
+function _mixHashSeed(s){ if(s==null) return 1; if(typeof s==='number') return s>>>0 || 1; s=String(s); let h=2166136261>>>0; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } return (h>>>0)||1; }
+function mixGroups(opts){
+  opts = opts || {};
+  const students = (opts.students || []).map(s=>({
+    id:s.id, niveau:(s.niveau==='A'||s.niveau==='B'||s.niveau==='C')?s.niveau:'B',
+    nieMit:Array.isArray(s.nieMit)?s.nieMit:[], mussMit:Array.isArray(s.mussMit)?s.mussMit:[]
+  }));
+  const N = students.length;
+  if(N===0) return { groups:[], unassigned:[], infeasible:null };
+  const mode = opts.mode || 'zufaellig';
+  const rng = core.mulberry32(_mixHashSeed(opts.seed));
+  const allIds = students.map(s=>s.id);
+
+  const idx = {}; students.forEach((s,i)=>idx[s.id]=i);
+  const nieSet = students.map(s=> new Set(s.nieMit.filter(x=>idx[x]!==undefined)) );
+  // nieMit defensiv symmetrisch behandeln (Kern verlässt sich nicht auf gepflegte Symmetrie)
+  students.forEach((s,i)=> s.nieMit.forEach(x=>{ if(idx[x]!==undefined) nieSet[idx[x]].add(s.id); }));
+
+  // Union-Find: mussMit-Cluster (transitive Kette A-B, B-C ⇒ A-C).
+  const parent = students.map((_,i)=>i);
+  const find = x => { while(parent[x]!==x){ parent[x]=parent[parent[x]]; x=parent[x]; } return x; };
+  const union = (a,b)=>{ a=find(a); b=find(b); if(a!==b) parent[a]=b; };
+  students.forEach((s,i)=> s.mussMit.forEach(m=>{ if(idx[m]!==undefined) union(i, idx[m]); }));
+  const cmap = {}; students.forEach((_,i)=>{ const r=find(i); (cmap[r]=cmap[r]||[]).push(i); });
+  const clusters = Object.keys(cmap).map(k=>cmap[k]);
+
+  // Gruppenzahl G + weiche Zielgröße.
+  let G;
+  const hasCount = typeof opts.count==='number' && opts.count>0;
+  const hasSize  = typeof opts.size==='number'  && opts.size>0;
+  if(hasCount) G = Math.min(opts.count, N);
+  else if(hasSize) G = Math.min(Math.max(1, Math.ceil(N/opts.size)), N);
+  else G = Math.max(1, Math.round(N/4));
+  G = Math.max(1, G);
+  const maxSize = (hasSize && !hasCount) ? opts.size : Math.ceil(N/G);
+
+  // HART-Vorprüfung: nieMit-Paar innerhalb eines mussMit-Clusters ⇒ infeasible.
+  for(const cl of clusters){
+    for(let i=0;i<cl.length;i++) for(let j=i+1;j<cl.length;j++){
+      if(nieSet[cl[i]].has(students[cl[j]].id)){
+        return { groups:[], unassigned:allIds.slice(), infeasible:{
+          reason:'„nie mit" innerhalb einer „muss mit"-Gruppe ('+students[cl[i]].id+' / '+students[cl[j]].id+')' } };
+      }
+    }
+  }
+
+  // Einheiten = Cluster; Reihenfolge: seed-Schlüssel, dann Größe absteigend (packt große zuerst).
+  clusters.forEach(cl=>{ cl._k=rng(); });
+  clusters.sort((a,b)=> (b.length-a.length) || (a._k-b._k));
+
+  const groups = Array.from({length:G},()=>({ members:[], _k:rng(), nv:{A:0,B:0,C:0} }));
+
+  function compatible(g, cl){
+    for(const ci of cl){ const cid=students[ci].id;
+      for(const gi of g.members){ if(nieSet[ci].has(students[gi].id) || nieSet[gi].has(cid)) return false; }
+    }
+    return true;
+  }
+  function cost(g, cl){
+    const sizeAfter = g.members.length + cl.length;
+    let c = sizeAfter + Math.max(0, sizeAfter-maxSize)*50;   // Balance + harter Overflow-Riegel
+    if(mode==='hetero' || mode==='homo'){
+      const tmp={A:g.nv.A,B:g.nv.B,C:g.nv.C};
+      for(const ci of cl){ const nv=students[ci].niveau; c += (mode==='hetero'? 12 : -12)*tmp[nv]; tmp[nv]++; }
+    }
+    return c;
+  }
+
+  let steps=0; const CAP=2000000;
+  function solve(u){
+    if(u>=clusters.length) return true;
+    if(steps++>CAP) return false;
+    const cl=clusters[u];
+    const cand=groups.filter(g=>compatible(g,cl));
+    if(!cand.length) return false;
+    cand.sort((a,b)=>{ const ca=cost(a,cl), cb=cost(b,cl); return (ca-cb) || (a._k-b._k); });
+    for(const g of cand){
+      cl.forEach(ci=>{ g.members.push(ci); g.nv[students[ci].niveau]++; });
+      if(solve(u+1)) return true;
+      cl.forEach(ci=>{ g.members.pop(); g.nv[students[ci].niveau]--; });
+    }
+    return false;
+  }
+
+  if(!solve(0)){
+    return { groups:[], unassigned:allIds.slice(), infeasible:{
+      reason:'Zu wenige Gruppen, um alle „nie mit"-Trennungen zu erfüllen (mehr Gruppen wählen).' } };
+  }
+
+  // Ausgabe deterministisch ordnen: innerhalb Gruppe nach Eingabe-Index, Gruppen nach kleinstem Index.
+  const out = groups.map(g=>g.members.slice().sort((a,b)=>a-b).map(i=>students[i].id));
+  out.sort((a,b)=> idx[a[0]] - idx[b[0]]);
+  return { groups: out, unassigned: [], infeasible: null };
+}
+
+// Rollen-Vergabe (rein, geseedet): erste k Köpfe erhalten die k Ämter, Rest „Mitarbeiter:in".
+// Niemand ohne Rolle. Mehr Ämter als Köpfe -> überzählige Ämter bleiben unvergeben.
+function assignRoles(members, roles, seed){
+  const rng = core.mulberry32(_mixHashSeed(seed));
+  const order = core.seededShuffle(members.slice(), rng);
+  const out = {};
+  order.forEach((m,i)=>{ out[m] = i < roles.length ? roles[i] : 'Mitarbeiter:in'; });
+  return out;
+}
+// Offene Ämter einer Gruppe = aktive Ämter minus die dort bereits vergebenen.
+function _openRoles(groupIds, roleMap, activeRoles){
+  const held = new Set(groupIds.map(id=>roleMap[id]).filter(r=>r && r!=='Mitarbeiter:in'));
+  return activeRoles.filter(r=>!held.has(r));
+}
+// Ein Neuzugang nimmt das erste offene Amt der Gruppe, sonst „Mitarbeiter:in". Bestehende bleiben.
+function _assignJoiner(groupIds, roleMap, activeRoles, joinerId){
+  const open=_openRoles(groupIds.filter(id=>id!==joinerId), roleMap, activeRoles);
+  roleMap[joinerId] = open.length ? open[0] : 'Mitarbeiter:in';
+}
+// Ämter-Priorität: offene Ämter der Gruppe mit vorhandenen „Mitarbeiter:in" nachbesetzen,
+// stabile Gruppenreihenfolge, niemand wird herabgestuft. Nachbesetzt nur, solange ein
+// Mitarbeiter existiert; sonst bleibt das Amt frei.
+function _staffOpenRoles(groupIds, roleMap, activeRoles){
+  for(const role of _openRoles(groupIds, roleMap, activeRoles)){
+    const cand=groupIds.find(id=>roleMap[id]==='Mitarbeiter:in');
+    if(!cand) break;
+    roleMap[cand]=role;
+  }
+}
+// Manuelles Verschieben: Person wechselt Gruppe; altes Amt wird frei -> ein Mitarbeiter der
+// Quellgruppe rückt nach (Ämter bleiben besetzt); Neuzugang nimmt offenes Amt / Mitarbeiter:in.
+function moveStudent(e, studentId, gi, activeRoles){
+  const from=e.groups.findIndex(g=>g.includes(studentId));
+  if(from<0||from===gi) return false;
+  e.groups[from]=e.groups[from].filter(x=>x!==studentId);
+  delete e.roleMap[studentId];
+  e.groups[gi].push(studentId);
+  _assignJoiner(e.groups[gi], e.roleMap, activeRoles, studentId);
+  _staffOpenRoles(e.groups[from], e.roleMap, activeRoles);
+  e.moved=true; return true;
+}
+// Manueller Tausch zweier Personen zwischen zwei Gruppen; Neuzugang nimmt zuerst ein offenes Amt,
+// danach werden in beiden Gruppen verbliebene offene Ämter aus „Mitarbeiter:in" nachbesetzt.
+function swapStudents(e, idA, idB, activeRoles){
+  const ga=e.groups.findIndex(g=>g.includes(idA)), gb=e.groups.findIndex(g=>g.includes(idB));
+  if(ga<0||gb<0||ga===gb) return false;
+  e.groups[ga]=e.groups[ga].filter(x=>x!==idA); e.groups[gb]=e.groups[gb].filter(x=>x!==idB);
+  delete e.roleMap[idA]; delete e.roleMap[idB];
+  e.groups[ga].push(idB); e.groups[gb].push(idA);
+  _assignJoiner(e.groups[ga], e.roleMap, activeRoles, idB);
+  _assignJoiner(e.groups[gb], e.roleMap, activeRoles, idA);
+  _staffOpenRoles(e.groups[ga], e.roleMap, activeRoles);
+  _staffOpenRoles(e.groups[gb], e.roleMap, activeRoles);
+  e.moved=true; return true;
+}
+
+// ---------- Anzeige-Schalter: Niveau-Stufen ----------
+// Herr Derks, 2026-09-02: die Niveau-Stufen (A/B/C) werden "fuers erste" nicht
+// gebraucht. VERSTECKT, nicht entfernt — Datenmodell (normStudent.niveau),
+// Mischlogik (hetero/homo) und deren Selbsttests bleiben unberuehrt.
+// Rueckbau = dieses eine Flag auf true.
+// Betroffene Anzeige: Niveau-Spalte + A/B/C-Badge im Verwalten-Dialog, die zwei
+// Hinweistexte dort, die Niveau-Nennung im Datenschutz-Absatz und das
+// Modus-Segment "gemischt/aehnlich/zufaellig" (wirkt ausschliesslich ueber die Stufen).
+const SHOW_NIVEAU = false;
+
+// Wirksamer Mischmodus. Ohne sichtbare Stufen ist jede stufenabhaengige Mischung
+// unbedienbar; ein alter gespeicherter groupCfg.mode ('hetero' war der Default)
+// darf dann nicht still weiterwirken.
+function effectiveMixMode(cfgMode, showNiveau){
+  return showNiveau ? (cfgMode || 'zufaellig') : 'zufaellig';
+}
+
+// ---------- Gruppenpuzzle-Kern (rein) ----------
+// Gruppenpuzzle: k Themen. Stammgruppen = je ein Kopf pro Thema; Expertengruppen = alle
+// Köpfe mit demselben Thema. Jeder Kopf trägt genau ein Paar {s: Stammgruppe, t: Thema}.
+// Stammgruppen entstehen über den geprüften mixGroups (hart: „muss mit" zusammen,
+// „nie mit" getrennt). Bleibt beim Teilen ein Rest, gibt es KEINE unvollständige
+// Stammgruppe (der fehlte ein Thema), sondern Tandems: zwei Köpfe teilen sich in ihrer
+// Stammgruppe ein Thema. Die Tandems werden so gestreut, dass die Expertengruppen
+// höchstens um einen Kopf auseinanderliegen.
+const PUZZLE_LETTERS = 'ABCDEFGH';
+function puzzleTopicCount(v){ const n=parseInt(v,10); return Math.min(8, Math.max(2, isNaN(n)?4:n)); }
+function puzzlePreview(n, k){ k=puzzleTopicCount(k); const stamm=Math.floor(n/k); return { ok:n>=k, stamm:stamm, rest:n-stamm*k, k:k }; }
+function puzzleTopicLabel(names, t){ const nm=(Array.isArray(names) && typeof names[t]==='string') ? names[t].trim() : ''; return 'Thema '+PUZZLE_LETTERS[t]+(nm?' · '+nm:''); }
+function buildPuzzle(opts){
+  opts = opts || {};
+  const students = opts.students || [];
+  const k = puzzleTopicCount(opts.k);
+  const N = students.length;
+  const fail = reason => ({ assign:{}, stammCount:0, k:k, infeasible:{ reason:reason } });
+  if(N<k) return fail('Für '+k+' Themen braucht es mindestens '+k+' Köpfe, da sind '+N+'.');
+  const G = Math.floor(N/k);
+  const res = mixGroups({ students:students, count:G, mode:'zufaellig', seed:opts.seed });
+  if(res.infeasible){
+    const r = res.infeasible.reason || '';
+    return fail(r.indexOf('Zu wenige Gruppen')===0
+      ? 'Die „nie mit"-Trennungen passen nicht in '+G+' Stammgruppe'+(G===1?'':'n')+' — weniger Themen wählen oder die Trennungen prüfen.'
+      : r);
+  }
+  const rng = core.mulberry32(_mixHashSeed('puzzle|'+opts.seed));
+  // „nie mit" symmetrisch lesen (wie mixGroups): weich auch für die Expertengruppen.
+  const nie = {}; students.forEach(s=>{ nie[s.id]=new Set(Array.isArray(s.nieMit)?s.nieMit:[]); });
+  students.forEach(s=>(Array.isArray(s.nieMit)?s.nieMit:[]).forEach(o=>{ if(nie[o]) nie[o].add(s.id); }));
+  const load = []; const experts = []; for(let t=0;t<k;t++){ load.push(0); experts.push([]); }
+  const assign = {};
+  // Reihenfolge je Stammgruppe: geseedet, Köpfe mit Trennung zuerst (die haben dann die freie Wahl).
+  const orders = res.groups.map(g=>{ const o=core.seededShuffle(g, rng); const a=o.filter(id=>nie[id].size>0), b=o.filter(id=>nie[id].size===0); return a.concat(b); });
+  const tOrders = res.groups.map(()=>core.seededShuffle(PUZZLE_LETTERS.slice(0,k).split('').map((_,i)=>i), rng));
+  const used = res.groups.map(()=>{ const u=[]; for(let t=0;t<k;t++) u.push(0); return u; });
+  function place(gi, id){
+    const u=used[gi]; const minUsed=Math.min.apply(null,u);
+    let best=-1, bestC=Infinity;
+    for(const t of tOrders[gi]){
+      if(u[t]!==minUsed) continue;                 // erst jedes Thema einmal, dann erst doppeln
+      let conf=0; experts[t].forEach(o=>{ if(nie[id].has(o)) conf++; });
+      const c=conf*1000+load[t];                   // Trennung vor Gleichgewicht
+      if(c<bestC){ bestC=c; best=t; }
+    }
+    u[best]++; load[best]++; experts[best].push(id); assign[id]={ s:gi, t:best };
+  }
+  // Durchgang 1: Grundbesetzung (bis k Köpfe je Stammgruppe). Durchgang 2: Tandems.
+  orders.forEach((o,gi)=>o.slice(0,k).forEach(id=>place(gi,id)));
+  orders.forEach((o,gi)=>o.slice(k).forEach(id=>place(gi,id)));
+  return { assign:assign, stammCount:G, k:k, infeasible:null };
+}
+// Ansicht ableiten: 'stamm' -> Stammgruppen (Köpfe nach Thema sortiert),
+// 'experten' -> Expertengruppen (Köpfe nach Stammgruppe sortiert). order = Reihenfolge der Köpfe.
+function puzzleGroups(p, view, order){
+  const exp = view==='experten';
+  const n = exp ? p.k : p.stammCount;
+  const out = []; for(let i=0;i<n;i++) out.push([]);
+  (order||[]).forEach(id=>{ const a=p.assign[id]; if(!a) return; const g=out[exp?a.t:a.s]; if(g) g.push(id); });
+  out.forEach(g=>g.sort((x,y)=> exp ? p.assign[x].s-p.assign[y].s : p.assign[x].t-p.assign[y].t));
+  return out;
+}
+// Je Stammgruppe: welche Themen fehlen, welche sind doppelt besetzt (Tandem).
+function puzzleCheck(p){
+  const per = []; for(let s=0;s<p.stammCount;s++){ const row=[]; for(let t=0;t<p.k;t++) row.push(0); per.push(row); }
+  Object.keys(p.assign).forEach(id=>{ const a=p.assign[id]; if(per[a.s]) per[a.s][a.t]++; });
+  return per.map(row=>({ missing:row.map((n,t)=>n===0?t:-1).filter(t=>t>=0), doubled:row.map((n,t)=>n>1?t:-1).filter(t=>t>=0) }));
+}
+// Tausch: zwei Köpfe wechseln ihr ganzes Paar (Stammgruppe und Thema) — die Struktur bleibt heil.
+function puzzleSwap(p, a, b){
+  const x=p.assign[a], y=p.assign[b];
+  if(!x||!y||a===b||(x.s===y.s&&x.t===y.t)) return false;
+  p.assign[a]=y; p.assign[b]=x; p.moved=true; return true;
+}
+// Verschieben: in der Stammansicht wechselt die Stammgruppe (Thema bleibt), in der
+// Expertenansicht das Thema (Stammgruppe bleibt). Lücken meldet puzzleCheck, gesperrt wird nichts.
+function puzzleMove(p, id, view, target){
+  const a=p.assign[id]; if(!a) return false;
+  if(view==='experten'){ if(!(target>=0&&target<p.k)||a.t===target) return false; p.assign[id]={ s:a.s, t:target }; }
+  else { if(!(target>=0&&target<p.stammCount)||a.s===target) return false; p.assign[id]={ s:target, t:a.t }; }
+  p.moved=true; return true;
+}
+// Gespeicherte Einteilung prüfen (Boot, Import): Kaputtes -> null, unbekannte Köpfe fallen heraus.
+function normPuzzle(p, ids){
+  if(!p || typeof p!=='object' || !p.assign || typeof p.assign!=='object') return null;
+  const k=p.k, G=p.stammCount;
+  if(!(Number.isInteger(k) && k>=2 && k<=8 && Number.isInteger(G) && G>=1)) return null;
+  const known=new Set(ids||[]); const assign={};
+  Object.keys(p.assign).forEach(id=>{ const a=p.assign[id]; if(!known.has(id) || !a) return;
+    if(Number.isInteger(a.s) && a.s>=0 && a.s<G && Number.isInteger(a.t) && a.t>=0 && a.t<k) assign[id]={ s:a.s, t:a.t }; });
+  if(!Object.keys(assign).length) return null;
+  return { code:String(p.code==null?'':p.code), k:k, stammCount:G, assign:assign, moved:!!p.moved };
+}
+
+// ---------- Timer-Kern (rein) ----------
+// Zeit kommt immer von außen (now, Millisekunden): der Kern rechnet gegen einen Endzeitpunkt
+// statt Ticks zu zählen. Ein gedrosselter Hintergrund-Tab verliert deshalb keine Sekunde.
+// Status: idle (bereit) · running · paused · phaseDone (Phase um, wartet) · done (alles um).
+// Die Minuten der Vorlagen sind Startwerte und im Timer änderbar.
+const TIMER_PRESETS = [
+  { id:'frei', name:'Einzelner Timer', phases:[{name:'Zeit', min:5}] },
+  { id:'tps', name:'Think – Pair – Share', phases:[{name:'Denken (allein)', min:2},{name:'Austauschen (zu zweit)', min:3},{name:'Vorstellen (Plenum)', min:5}] },
+  { id:'partner', name:'Partnerarbeit', phases:[{name:'Allein anfangen', min:3},{name:'Zu zweit arbeiten', min:8},{name:'Ergebnisse vergleichen', min:3}] },
+  { id:'gruppe', name:'Gruppenarbeit', phases:[{name:'Arbeitsphase', min:15},{name:'Ergebnis sichern', min:5}] },
+  { id:'puzzle', name:'Gruppenpuzzle', phases:[{name:'Einlesen (allein)', min:5},{name:'Expertengruppen', min:15, view:'experten'},{name:'Stammgruppen', min:20, view:'stamm'},{name:'Sicherung', min:5}] },
+  { id:'stoppuhr', name:'Stoppuhr (zählt hoch)', up:true, phases:[{name:'Stoppuhr', min:0}] }
+];
+function timerParseMin(v){ const n=parseFloat(String(v==null?'':v).replace(',','.')); if(!isFinite(n) || n<=0) return null; return Math.min(180, Math.max(0.1, Math.round(n*10)/10)); }
+function timerFmtMin(m){ return String(m).replace('.',','); }
+// Abwärts wird aufgerundet (die angebrochene Sekunde zählt noch), die Stoppuhr rundet ab.
+function timerFmt(ms, up){
+  const s = Math.max(0, up ? Math.floor(ms/1000) : Math.ceil(ms/1000));
+  const h=Math.floor(s/3600), m=Math.floor((s%3600)/60), sec=s%60; const p2=x=>(x<10?'0':'')+x;
+  return h>0 ? h+':'+p2(m)+':'+p2(sec) : p2(m)+':'+p2(sec);
+}
+function timerNormPhases(list){
+  if(!Array.isArray(list)) return null;
+  const out=[];
+  list.forEach(p=>{ if(!p) return; const m=timerParseMin(p.min); if(m==null) return;
+    out.push({ name:String(p.name==null?'':p.name).trim().slice(0,40)||'Phase', min:m, view:(p.view==='stamm'||p.view==='experten')?p.view:null }); });
+  return out.length ? out.slice(0,12) : null;
+}
+function timerNew(phases, up){
+  const ph=(phases||[]).map(p=>({ name:p.name||'Phase', ms:Math.round((p.min||0)*60000), view:p.view||null }));
+  if(!ph.length) ph.push({ name:'Zeit', ms:300000, view:null });
+  return { up:!!up, phases:ph, idx:0, status:'idle', endAt:null, remain:ph[0].ms, startedAt:null, elapsed:0, warned:false };
+}
+// Abwärts: Restzeit der laufenden Phase. Stoppuhr: bisher gelaufene Zeit.
+function timerRemaining(t, now){
+  if(t.up) return t.status==='running' ? t.elapsed+(now-t.startedAt) : t.elapsed;
+  return t.status==='running' ? Math.max(0, t.endAt-now) : t.remain;
+}
+function timerNext(t, now, start){
+  if(t.up || t.idx>=t.phases.length-1) return false;
+  t.idx++; t.warned=false; t.remain=t.phases[t.idx].ms;
+  if(start){ t.endAt=now+t.remain; t.status='running'; } else { t.endAt=null; t.status='idle'; }
+  return true;
+}
+function timerStart(t, now){
+  if(t.status==='running' || t.status==='done') return false;
+  if(t.up){ t.startedAt=now; t.status='running'; return true; }
+  if(t.status==='phaseDone') return timerNext(t, now, true);
+  t.endAt=now+t.remain; t.status='running'; return true;
+}
+function timerPause(t, now){
+  if(t.status!=='running') return false;
+  if(t.up){ t.elapsed+=now-t.startedAt; t.startedAt=null; }
+  else { t.remain=Math.max(0, t.endAt-now); t.endAt=null; }
+  t.status='paused'; return true;
+}
+// Liefert die Ereignisse dieses Augenblicks: 'warn' (eine Minute vor Schluss, nur bei Phasen
+// ab zwei Minuten, einmal), 'phaseEnd', 'phaseStart' (nur mit Automatik), 'done'.
+function timerTick(t, now, opts){
+  const ev=[]; if(t.up || t.status!=='running') return ev;
+  opts = opts || {};
+  const rem=t.endAt-now;
+  if(rem<=0){
+    t.remain=0; t.endAt=null;
+    if(t.idx>=t.phases.length-1){ t.status='done'; ev.push('done'); return ev; }
+    ev.push('phaseEnd');
+    if(opts.auto){ timerNext(t, now, true); ev.push('phaseStart'); } else t.status='phaseDone';
+    return ev;
+  }
+  if(opts.warn && !t.warned && rem<=60000 && t.phases[t.idx].ms>=120000){ t.warned=true; ev.push('warn'); }
+  return ev;
+}
+function timerReset(t){ t.idx=0; t.status='idle'; t.endAt=null; t.remain=t.phases[0].ms; t.startedAt=null; t.elapsed=0; t.warned=false; }
+// Zeit zugeben oder abziehen. Nach Ablauf (phaseDone/done) startet eine Zugabe sofort als
+// Verlängerung derselben Phase; abgezogen wird nie unter eine Sekunde.
+function timerAdjust(t, deltaMs, now){
+  if(t.up) return false;
+  if(t.status==='phaseDone' || t.status==='done'){
+    if(deltaMs<=0) return false;
+    t.remain=deltaMs; t.endAt=now+deltaMs; t.status='running'; t.warned=true; return true;
+  }
+  if(t.status==='running') t.endAt=Math.max(now+1000, t.endAt+deltaMs);
+  else t.remain=Math.max(1000, t.remain+deltaMs);
+  if(timerRemaining(t, now)>60000) t.warned=false;
+  return true;
+}
+
+// ---------- Selbsttests (Fairness-Invarianten, DOM-frei) ----------
+function runSelfTests(){
+  const groups=[];
+  function grp(name, fn){
+    const failures=[]; let total=0;
+    const t=(d,c)=>{ total++; if(!c) failures.push(d); };
+    try { fn(t); } catch(e){ failures.push('Ausnahme: '+(e&&e.message||e)); if(total===0) total=1; }
+    groups.push({name, passed:total-failures.length, total, failures});
+  }
+  const ids = n => Array.from({length:n},(_,i)=>'s'+i);
+
+  grp('Faire No-Repeat-Runde', t=>{
+    const all=ids(6); const r=core.makeRound(all.slice());
+    const drawn=[]; for(let i=0;i<6;i++) drawn.push(core.draw(r));
+    t('6 Ziehungen ohne Wiederholung', new Set(drawn).size===6);
+    t('genau die Anwesenden gezogen', drawn.filter(Boolean).slice().sort().join()===all.slice().sort().join());
+    t('Topf danach leer', r.pool.length===0);
+  });
+  grp('Neue Runde nach Erschöpfung', t=>{
+    const all=ids(4); let r=core.makeRound(all.slice()); for(let i=0;i<4;i++) core.draw(r);
+    t('Topf leer -> draw() gibt null', core.draw(r)===null);
+    r=core.makeRound(all.slice());
+    t('neue Runde liefert wieder jemanden', core.draw(r)!==null);
+    t('neue Runde frisch (called=1)', r.called.length===1);
+  });
+  grp('Abwesende bleiben draußen', t=>{
+    const present=['a','b','c']; const r=core.makeRound(present.slice()); const drawn=[];
+    for(let i=0;i<3;i++) drawn.push(core.draw(r));
+    t('nur Anwesende gezogen', drawn.every(x=>present.includes(x)));
+    t('kein Abwesender gezogen', !drawn.includes('d') && !drawn.includes('e'));
+  });
+  grp('Zurücklegen hält im Topf', t=>{
+    const r=core.makeRound(['a','b','c']); const first=core.draw(r);
+    r.called.splice(r.called.lastIndexOf(first),1); r.pool.splice(1,0,first);
+    const rest=[]; let guard=0; while(r.pool.length && guard++<50) rest.push(core.draw(r));
+    t('zurückgelegter erscheint wieder', rest.includes(first));
+    t('am Ende alle drei dran', new Set(r.called).size===3);
+  });
+  grp('Datenmodell: nieMit symmetrisch', t=>{
+    const cls={id:'c1',name:'T',students:[{id:'x',name:'X',niveau:'B',nieMit:[]},{id:'y',name:'Y',niveau:'B',nieMit:[]}]};
+    model.toggleNieMit(cls,'x','y');
+    t('x->y gesetzt', cls.students[0].nieMit.includes('y'));
+    t('y->x automatisch (symmetrisch)', cls.students[1].nieMit.includes('x'));
+    model.toggleNieMit(cls,'x','y');
+    t('erneutes Toggle entfernt beidseitig', cls.students[0].nieMit.length===0 && cls.students[1].nieMit.length===0);
+  });
+
+  // ---- Gruppenmixer (TASK-0106) ----
+  grp('Migration: normStudent (alte Daten ohne mussMit)', t=>{
+    const n = normStudent({id:'a', name:'Alt'});                 // kein niveau/nieMit/mussMit
+    t('mussMit fehlend -> []', Array.isArray(n.mussMit) && n.mussMit.length===0);
+    t('nieMit fehlend -> []', Array.isArray(n.nieMit) && n.nieMit.length===0);
+    t('niveau fehlend -> B', n.niveau==='B');
+    t('id/name erhalten', n.id==='a' && n.name==='Alt');
+    const k = normStudent({id:'b', name:'B', niveau:'C', nieMit:['a'], mussMit:['c']});
+    t('bestehende Werte bleiben', k.niveau==='C' && k.nieMit[0]==='a' && k.mussMit[0]==='c');
+    const cls=['x','y','z','w'].map(id=>normStudent({id}));
+    let crashed=false; try{ mixGroups({students:cls, count:2, mode:'zufaellig', seed:1}); }catch(e){ crashed=true; }
+    t('mixGroups kein Crash mit migrierten Schülern', !crashed);
+  });
+  grp('Datenmodell: mussMit symmetrisch', t=>{
+    const cls={id:'c1',name:'T',students:[normStudent({id:'x',name:'X'}),normStudent({id:'y',name:'Y'})]};
+    model.toggleMussMit(cls,'x','y');
+    t('x->y gesetzt', cls.students[0].mussMit.includes('y'));
+    t('y->x automatisch (symmetrisch)', cls.students[1].mussMit.includes('x'));
+    model.toggleMussMit(cls,'x','y');
+    t('erneutes Toggle entfernt beidseitig', cls.students[0].mussMit.length===0 && cls.students[1].mussMit.length===0);
+    model.toggleMussMit(cls,'x','x');
+    t('Selbst-Toggle ignoriert', cls.students[0].mussMit.length===0);
+  });
+
+  const _grpOf = r => { const m={}; r.groups.forEach((g,i)=>g.forEach(id=>m[id]=i)); return m; };
+  const _flat = r => r.groups.reduce((a,g)=>a.concat(g),[]);
+
+  grp('mixGroups: Vollständigkeit & Größen (ohne Constraints)', t=>{
+    const st = ['a','b','c','d','e','f','g','h','i'].map(id=>normStudent({id}));
+    const r = mixGroups({students:st, count:3, mode:'zufaellig', seed:7});
+    t('nicht infeasible', r.infeasible===null);
+    t('3 Gruppen', r.groups.length===3);
+    const all=_flat(r);
+    t('jeder genau einmal', all.length===9 && new Set(all).size===9);
+    t('alle Eingabe-IDs enthalten', st.every(s=>all.includes(s.id)));
+    t('keine Unverteilten', r.unassigned.length===0);
+    const sizes=r.groups.map(g=>g.length).sort();
+    t('Größen ±1 (3/3/3)', sizes[sizes.length-1]-sizes[0]<=1);
+  });
+  grp('mixGroups: Größe-Modus (size -> Gruppenanzahl)', t=>{
+    const st = ['a','b','c','d','e','f','g'].map(id=>normStudent({id}));
+    const r = mixGroups({students:st, size:3, mode:'zufaellig', seed:2});
+    t('nicht infeasible', r.infeasible===null);
+    t('ceil(7/3)=3 Gruppen', r.groups.length===3);
+    const sizes=r.groups.map(g=>g.length).sort((x,y)=>x-y);
+    t('Größen ±1 (3/2/2)', sizes[sizes.length-1]-sizes[0]<=1);
+    t('vollständig', _flat(r).length===7 && new Set(_flat(r)).size===7);
+  });
+  grp('mixGroups: Seed-Determinismus', t=>{
+    const mk = ()=>['a','b','c','d','e','f','g','h'].map(id=>normStudent({id}));
+    const r1 = mixGroups({students:mk(), count:3, mode:'zufaellig', seed:42});
+    const r2 = mixGroups({students:mk(), count:3, mode:'zufaellig', seed:42});
+    t('gleiches Tupel -> identisch', JSON.stringify(r1.groups)===JSON.stringify(r2.groups));
+    const r3 = mixGroups({students:mk(), count:3, mode:'zufaellig', seed:43});
+    t('anderer Seed -> gültiges vollständiges Ergebnis', r3.infeasible===null && _flat(r3).length===8);
+  });
+  grp('mixGroups: nieMit nie zusammen', t=>{
+    const st=[
+      normStudent({id:'a',nieMit:['b']}), normStudent({id:'b',nieMit:['a']}),
+      normStudent({id:'c',nieMit:['d']}), normStudent({id:'d',nieMit:['c']}),
+      normStudent({id:'e'}), normStudent({id:'f'})
+    ];
+    const r=mixGroups({students:st, count:3, mode:'zufaellig', seed:5});
+    t('lösbar', r.infeasible===null);
+    const g=_grpOf(r);
+    t('a,b getrennt', g['a']!==g['b']);
+    t('c,d getrennt', g['c']!==g['d']);
+    t('vollständig', _flat(r).length===6);
+  });
+  grp('mixGroups: mussMit-Cluster zusammen (transitiv)', t=>{
+    const st=[
+      normStudent({id:'a',mussMit:['b']}), normStudent({id:'b',mussMit:['a','c']}),
+      normStudent({id:'c',mussMit:['b']}), normStudent({id:'d',mussMit:['e']}),
+      normStudent({id:'e',mussMit:['d']}), normStudent({id:'f'})
+    ];
+    const r=mixGroups({students:st, count:3, mode:'zufaellig', seed:9});
+    t('lösbar', r.infeasible===null);
+    const g=_grpOf(r);
+    t('a,b,c zusammen (transitiv A-B,B-C ⇒ A-C)', g['a']===g['b'] && g['b']===g['c']);
+    t('d,e zusammen', g['d']===g['e']);
+  });
+  grp('mixGroups: infeasible — nieMit im mussMit-Cluster', t=>{
+    const st=[
+      normStudent({id:'a',mussMit:['b'],nieMit:['c']}),
+      normStudent({id:'b',mussMit:['a','c']}),
+      normStudent({id:'c',mussMit:['b'],nieMit:['a']}),
+      normStudent({id:'d'})
+    ];
+    const r=mixGroups({students:st, count:2, mode:'zufaellig', seed:1});
+    t('infeasible gesetzt', r.infeasible!==null);
+    t('Grund benannt', typeof (r.infeasible&&r.infeasible.reason)==='string' && r.infeasible.reason.length>0);
+  });
+  grp('mixGroups: infeasible — zu wenige Gruppen für nieMit', t=>{
+    const st=[
+      normStudent({id:'a',nieMit:['b','c']}),
+      normStudent({id:'b',nieMit:['a','c']}),
+      normStudent({id:'c',nieMit:['a','b']})
+    ];
+    const r=mixGroups({students:st, count:2, mode:'zufaellig', seed:1});
+    t('infeasible gesetzt (3 paarweise nieMit in 2 Gruppen)', r.infeasible!==null);
+  });
+  grp('mixGroups: mussMit-Cluster größer als Zielgröße -> lösbar', t=>{
+    const st=[];
+    [['a','b','c'],['d','e','f'],['g','h','i'],['j','k','l']].forEach(cl=>{
+      cl.forEach(id=>st.push(normStudent({id, mussMit:cl.filter(x=>x!==id)})));
+    });
+    const r=mixGroups({students:st, count:3, mode:'zufaellig', seed:3});
+    t('nicht infeasible (Größe weicht, kein Hart-Bruch)', r.infeasible===null);
+    t('3 Gruppen', r.groups.length===3);
+    const g=_grpOf(r);
+    const together = cl => cl.every(id=>g[id]===g[cl[0]]);
+    t('alle 4 Cluster intakt', together(['a','b','c'])&&together(['d','e','f'])&&together(['g','h','i'])&&together(['j','k','l']));
+    t('vollständig', _flat(r).length===12 && new Set(_flat(r)).size===12);
+  });
+  grp('mixGroups: heterogen streut Niveau', t=>{
+    const st=[]; ['A','A','A','B','B','B','C','C','C'].forEach((nv,i)=>st.push(normStudent({id:'s'+i, niveau:nv})));
+    const r=mixGroups({students:st, count:3, mode:'hetero', seed:11});
+    t('lösbar', r.infeasible===null);
+    const distinct = g => new Set(g.map(id=>st.find(s=>s.id===id).niveau)).size;
+    t('jede Gruppe 3 verschiedene Niveaus (perfekte Streuung)', r.groups.every(g=>distinct(g)===3));
+  });
+  grp('mixGroups: homogen bündelt Niveau', t=>{
+    const st=[]; ['A','A','A','B','B','B','C','C','C'].forEach((nv,i)=>st.push(normStudent({id:'s'+i, niveau:nv})));
+    const r=mixGroups({students:st, count:3, mode:'homo', seed:11});
+    t('lösbar', r.infeasible===null);
+    const distinct = g => new Set(g.map(id=>st.find(s=>s.id===id).niveau)).size;
+    t('jede Gruppe genau 1 Niveau (homogen)', r.groups.every(g=>distinct(g)===1));
+  });
+  grp('Rollen: assignRoles deckt alle ab, Rest = Mitarbeiter:in', t=>{
+    const members=['a','b','c','d']; const roles=['Zeitwächter:in','Schreiber:in'];
+    const r=assignRoles(members, roles, 3);
+    t('jeder hat eine Rolle', members.every(m=>typeof r[m]==='string' && r[m].length>0));
+    const asg=members.map(m=>r[m]);
+    t('beide Ämter vergeben', asg.includes('Zeitwächter:in') && asg.includes('Schreiber:in'));
+    t('jedes Amt genau einmal', asg.filter(x=>x==='Zeitwächter:in').length===1 && asg.filter(x=>x==='Schreiber:in').length===1);
+    t('Rest = 2× Mitarbeiter:in', asg.filter(x=>x==='Mitarbeiter:in').length===2);
+    t('deterministisch (Seed)', JSON.stringify(r)===JSON.stringify(assignRoles(members, roles, 3)));
+  });
+  grp('Rollen: mehr Ämter als Köpfe', t=>{
+    const members=['a','b']; const roles=['R1','R2','R3','R4'];
+    const r=assignRoles(members, roles, 1);
+    const asg=members.map(m=>r[m]);
+    t('jeder genau ein Amt', members.every(m=>typeof r[m]==='string'));
+    t('zwei verschiedene Ämter (keine Doppelrolle)', new Set(asg).size===2);
+    t('kein Mitarbeiter:in nötig', !asg.includes('Mitarbeiter:in'));
+  });
+  grp('Verschieben: Joiner nimmt offenes Amt, Zielgruppe voll -> Mitarbeiter:in', t=>{
+    const e={code:'X', groups:[['a','b'],['c','d']], roleMap:{a:'Chef',b:'Vize',c:'Chef',d:'Vize'}, moved:false};
+    moveStudent(e,'b',1,['Chef','Vize']);
+    t('b in G1', e.groups[1].includes('b'));
+    t('b nicht mehr in G0', !e.groups[0].includes('b'));
+    t('b altes Amt weg -> Mitarbeiter:in (G1 voll)', e.roleMap['b']==='Mitarbeiter:in');
+    t('a behält Chef (bestehende unverändert)', e.roleMap['a']==='Chef');
+    t('c,d unverändert', e.roleMap['c']==='Chef' && e.roleMap['d']==='Vize');
+    t('moved-Flag gesetzt', e.moved===true);
+  });
+  grp('Verschieben: offenes Amt in Zielgruppe wird gefüllt', t=>{
+    const e={code:'X', groups:[['a','b'],['c']], roleMap:{a:'Chef',b:'Vize',c:'Chef'}, moved:false};
+    moveStudent(e,'b',1,['Chef','Vize']);
+    t('b nimmt offenes Vize in G1', e.roleMap['b']==='Vize');
+    t('c behält Chef', e.roleMap['c']==='Chef');
+  });
+  grp('Tausch: beide nehmen offene Ämter der Zielgruppe, Rest unverändert', t=>{
+    const e={code:'X', groups:[['a','b'],['c','d']], roleMap:{a:'Chef',b:'Vize',c:'Chef',d:'Vize'}, moved:false};
+    swapStudents(e,'b','c',['Chef','Vize']);
+    t('b in G1', e.groups[1].includes('b') && !e.groups[0].includes('b'));
+    t('c in G0', e.groups[0].includes('c') && !e.groups[1].includes('c'));
+    t('b nimmt offenes Chef in G1', e.roleMap['b']==='Chef');
+    t('c nimmt offenes Vize in G0', e.roleMap['c']==='Vize');
+    t('a,d unverändert', e.roleMap['a']==='Chef' && e.roleMap['d']==='Vize');
+  });
+  grp('Verschieben/Tausch ohne aktive Ämter -> Mitarbeiter:in', t=>{
+    const e={code:'X', groups:[['a'],['b']], roleMap:{a:'Mitarbeiter:in',b:'Mitarbeiter:in'}, moved:false};
+    t('Move ok', moveStudent(e,'a',1,[])===true);
+    t('a in G1, Mitarbeiter:in', e.groups[1].includes('a') && e.roleMap['a']==='Mitarbeiter:in');
+    t('Tausch gleiche Gruppe = no-op', swapStudents(e,'a','b',[])===false || e.groups.flat().length===2);
+  });
+  grp('Ämter-Priorität: Verschieben — vakantes Amt der Quellgruppe wird nachbesetzt', t=>{
+    const e={code:'X', groups:[['a','b','c'],['d']], roleMap:{a:'Chef',b:'Vize',c:'Mitarbeiter:in',d:'Chef'}, moved:false};
+    moveStudent(e,'a',1,['Chef','Vize']);            // a (Chef) verlässt G0
+    t('c rückt in vakantes Chef nach (Quellgruppe)', e.roleMap['c']==='Chef');
+    t('b behält Vize', e.roleMap['b']==='Vize');
+    t('a nimmt offenes Vize in Zielgruppe', e.roleMap['a']==='Vize');
+  });
+  grp('Ämter-Priorität: kein Mitarbeiter da -> Amt bleibt frei, kein Absturz', t=>{
+    const e={code:'X', groups:[['a','b'],['d']], roleMap:{a:'Chef',b:'Vize',d:'Chef'}, moved:false};
+    moveStudent(e,'a',1,['Chef','Vize']);            // a (Chef) raus, in G0 nur noch b (Vize), kein Mitarbeiter
+    t('b bleibt Vize (nichts nachzubesetzen)', e.roleMap['b']==='Vize');
+    t('kein Chef mehr in G0', !e.groups[0].some(id=>e.roleMap[id]==='Chef'));
+  });
+  grp('Ämter-Priorität: Tausch — Mitarbeiter füllt in Quellgruppe verbleibendes offenes Amt', t=>{
+    const e={code:'X', groups:[['a','m'],['b']], roleMap:{a:'Chef',m:'Mitarbeiter:in',b:'Vize'}, moved:false};
+    swapStudents(e,'a','b',['Chef','Vize']);         // a<->b; b nimmt Chef, Vize bleibt offen -> m rückt nach
+    t('b nimmt Chef in G0', e.roleMap['b']==='Chef');
+    t('m rückt in offenes Vize in G0', e.roleMap['m']==='Vize');
+  });
+
+  grp('Niveau-Schalter: Mischmodus bei versteckten Stufen', t=>{
+    t('Stufen sichtbar -> Modus bleibt', effectiveMixMode('hetero', true)==='hetero' && effectiveMixMode('homo', true)==='homo');
+    t('Stufen versteckt -> hetero faellt auf zufaellig', effectiveMixMode('hetero', false)==='zufaellig');
+    t('Stufen versteckt -> homo faellt auf zufaellig', effectiveMixMode('homo', false)==='zufaellig');
+    t('zufaellig bleibt in beiden Faellen zufaellig', effectiveMixMode('zufaellig', false)==='zufaellig' && effectiveMixMode('zufaellig', true)==='zufaellig');
+    // Der eigentliche Punkt: ein alter gespeicherter groupCfg.mode darf bei
+    // versteckten Stufen nicht still weiterwirken (localStorage traegt 'hetero').
+    const st=[]; ['A','A','A','B','B','B','C','C','C'].forEach((nv,i)=>st.push(normStudent({id:'s'+i, niveau:nv})));
+    const r=mixGroups({students:st, count:3, mode:effectiveMixMode('homo', false), seed:11});
+    const distinct = g => new Set(g.map(id=>st.find(s=>s.id===id).niveau)).size;
+    t('loesbar', r.infeasible===null);
+    t('gespeichertes homo wirkt nicht mehr (keine reinen Stufen-Gruppen)', !r.groups.every(g=>distinct(g)===1));
+  });
+
+  // ---- Gruppenpuzzle ----
+  const _pzSt = n => Array.from({length:n},(_,i)=>normStudent({id:'p'+i}));
+  const _pzStamm = p => puzzleGroups(p,'stamm',Object.keys(p.assign));
+  const _pzExp = p => puzzleGroups(p,'experten',Object.keys(p.assign));
+  const _pzTopics = (p,g) => g.map(id=>p.assign[id].t);
+  const _pzAllTopics = p => _pzStamm(p).every(g=>new Set(_pzTopics(p,g)).size===p.k);
+
+  grp('Gruppenpuzzle: glatte Teilung (24 Köpfe, 4 Themen)', t=>{
+    const p=buildPuzzle({students:_pzSt(24), k:4, seed:'AB12'});
+    t('lösbar', p.infeasible===null);
+    t('6 Stammgruppen', p.stammCount===6);
+    t('jeder genau einmal eingeteilt', Object.keys(p.assign).length===24);
+    const st=_pzStamm(p), ex=_pzExp(p);
+    t('jede Stammgruppe hat 4 Köpfe', st.every(g=>g.length===4));
+    t('jede Stammgruppe hat jedes Thema genau einmal', st.every(g=>new Set(_pzTopics(p,g)).size===4));
+    t('4 Expertengruppen zu je 6', ex.length===4 && ex.every(g=>g.length===6));
+    t('jede Expertengruppe hat aus jeder Stammgruppe genau eine Person', ex.every(g=>new Set(g.map(id=>p.assign[id].s)).size===6));
+    t('Prüfung meldet nichts', puzzleCheck(p).every(c=>c.missing.length===0 && c.doubled.length===0));
+  });
+  grp('Gruppenpuzzle: Rest wird Tandem (26 Köpfe, 4 Themen)', t=>{
+    const p=buildPuzzle({students:_pzSt(26), k:4, seed:'CD34'});
+    t('lösbar', p.infeasible===null);
+    t('6 Stammgruppen (abgerundet)', p.stammCount===6);
+    t('alle 26 eingeteilt', Object.keys(p.assign).length===26);
+    const st=_pzStamm(p), ex=_pzExp(p);
+    t('Stammgruppen haben 4 oder 5 Köpfe', st.every(g=>g.length===4||g.length===5));
+    t('kein Thema fehlt in einer Stammgruppe', _pzAllTopics(p));
+    const chk=puzzleCheck(p);
+    t('genau 2 Tandems insgesamt', chk.reduce((a,c)=>a+c.doubled.length,0)===2);
+    t('höchstens ein Tandem je Stammgruppe', chk.every(c=>c.doubled.length<=1));
+    const sz=ex.map(g=>g.length);
+    t('Expertengruppen gleich groß ±1', Math.max.apply(null,sz)-Math.min.apply(null,sz)<=1);
+  });
+  grp('Gruppenpuzzle: Rest über viele Klassengrößen', t=>{
+    // Vollraum statt Stichprobe: jede Kopfzahl bis 36 mit jeder Themenzahl 2..8.
+    const bad=[];
+    for(let k=2;k<=8;k++) for(let n=k;n<=36;n++){
+      const p=buildPuzzle({students:_pzSt(n), k:k, seed:'S'+n+'_'+k});
+      const ok = p.infeasible===null && p.stammCount===Math.floor(n/k) && Object.keys(p.assign).length===n && _pzAllTopics(p);
+      const sz = ok ? _pzExp(p).map(g=>g.length) : [0,9];
+      if(!ok || Math.max.apply(null,sz)-Math.min.apply(null,sz)>1) bad.push(n+'/'+k);
+    }
+    t('jede Kombination: alle eingeteilt, kein Thema fehlt, Expertengruppen ±1 ('+bad.slice(0,6).join(', ')+')', bad.length===0);
+  });
+  grp('Gruppenpuzzle: zu wenige Köpfe', t=>{
+    const p=buildPuzzle({students:_pzSt(3), k:4, seed:1});
+    t('nicht lösbar gemeldet', p.infeasible!==null);
+    t('Grund nennt Themenzahl', typeof p.infeasible.reason==='string' && p.infeasible.reason.indexOf('4')>=0);
+    t('leere Einteilung', Object.keys(p.assign).length===0 && p.stammCount===0);
+    t('Themenzahl wird begrenzt (2 bis 8)', puzzleTopicCount('1')===2 && puzzleTopicCount('99')===8 && puzzleTopicCount('x')===4 && puzzleTopicCount('5')===5);
+    const v=puzzlePreview(26,4);
+    t('Vorschau 26/4: 6 Stammgruppen, Rest 2', v.ok && v.stamm===6 && v.rest===2);
+    t('Vorschau 3/4: nicht möglich', puzzlePreview(3,4).ok===false);
+  });
+  grp('Gruppenpuzzle: Seed-Determinismus', t=>{
+    const a=buildPuzzle({students:_pzSt(17), k:3, seed:'XY'}), b=buildPuzzle({students:_pzSt(17), k:3, seed:'XY'});
+    t('gleicher Code -> gleiche Einteilung', JSON.stringify(a.assign)===JSON.stringify(b.assign));
+    let differs=false; for(let i=0;i<8&&!differs;i++){ if(JSON.stringify(buildPuzzle({students:_pzSt(17), k:3, seed:'Z'+i}).assign)!==JSON.stringify(a.assign)) differs=true; }
+    t('anderer Code -> andere Einteilung', differs);
+  });
+  grp('Gruppenpuzzle: „nie mit" und „muss mit"', t=>{
+    let sameStamm=0, sameTopic=0, apart=0;
+    for(let i=0;i<40;i++){
+      const st=_pzSt(16); st[0].nieMit=['p1']; st[1].nieMit=['p0']; st[2].mussMit=['p3']; st[3].mussMit=['p2'];
+      const p=buildPuzzle({students:st, k:4, seed:'N'+i});
+      if(p.infeasible){ sameStamm++; continue; }
+      if(p.assign.p0.s===p.assign.p1.s) sameStamm++;
+      if(p.assign.p0.t===p.assign.p1.t) sameTopic++;
+      if(p.assign.p2.s!==p.assign.p3.s) apart++;
+    }
+    t('„nie mit"-Paar nie in derselben Stammgruppe (40 Codes)', sameStamm===0);
+    t('„nie mit"-Paar auch nie in derselben Expertengruppe (40 Codes)', sameTopic===0);
+    t('„muss mit"-Paar immer in derselben Stammgruppe (40 Codes)', apart===0);
+  });
+  grp('Gruppenpuzzle: Tauschen und Verschieben', t=>{
+    const p=buildPuzzle({students:_pzSt(12), k:3, seed:'T1'});
+    const ids=Object.keys(p.assign); const a=ids[0]; const b=ids.find(id=>p.assign[id].s!==p.assign[a].s && p.assign[id].t!==p.assign[a].t);
+    const before={a:p.assign[a], b:p.assign[b]};
+    t('Tausch gelingt', puzzleSwap(p,a,b)===true);
+    t('beide haben Stammgruppe und Thema getauscht', p.assign[a].s===before.b.s && p.assign[a].t===before.b.t && p.assign[b].s===before.a.s && p.assign[b].t===before.a.t);
+    t('nach Tausch fehlt kein Thema', _pzAllTopics(p));
+    t('Tausch setzt „manuell angepasst"', p.moved===true);
+    t('Tausch mit sich selbst = nichts', puzzleSwap(p,a,a)===false);
+    const from=p.assign[a].s, to=(from+1)%p.stammCount, topic=p.assign[a].t;
+    t('Verschieben in andere Stammgruppe gelingt', puzzleMove(p,a,'stamm',to)===true && p.assign[a].s===to && p.assign[a].t===topic);
+    const chk=puzzleCheck(p);
+    t('Lücke wird gemeldet (Thema fehlt in alter Stammgruppe)', chk[from].missing.length===1 && chk[from].missing[0]===topic);
+    t('Doppelbesetzung wird gemeldet (neue Stammgruppe)', chk[to].doubled.length===1 && chk[to].doubled[0]===topic);
+    t('Verschieben in Expertenansicht wechselt nur das Thema', puzzleMove(p,a,'experten',(topic+1)%p.k)===true && p.assign[a].s===to && p.assign[a].t===(topic+1)%p.k);
+    t('ungültiges Ziel wird abgelehnt', puzzleMove(p,a,'stamm',99)===false && puzzleMove(p,'gibtsnicht','stamm',0)===false);
+  });
+  grp('Gruppenpuzzle: gespeicherte Einteilung prüfen (normPuzzle)', t=>{
+    const p=buildPuzzle({students:_pzSt(8), k:4, seed:'G'}); const ids=Object.keys(p.assign);
+    const saved=JSON.parse(JSON.stringify({code:'G', k:p.k, stammCount:p.stammCount, assign:p.assign, moved:false}));
+    const n=normPuzzle(saved, ids);
+    t('gültige Einteilung bleibt', n!==null && Object.keys(n.assign).length===8 && n.k===4 && n.stammCount===2 && n.code==='G');
+    const n2=normPuzzle(saved, ids.slice(0,5));
+    t('unbekannte Köpfe fallen heraus', n2!==null && Object.keys(n2.assign).length===5);
+    t('kaputte Daten -> null', normPuzzle(null,ids)===null && normPuzzle({k:4},ids)===null && normPuzzle({k:1,stammCount:2,assign:{}},ids)===null && normPuzzle({k:4,stammCount:2,assign:{x:{s:0,t:0}}},ids)===null);
+    const bad=JSON.parse(JSON.stringify(saved)); bad.assign[ids[0]]={s:7,t:0};
+    const n3=normPuzzle(bad, ids);
+    t('Eintrag mit ungültiger Gruppe fällt heraus', n3!==null && !n3.assign[ids[0]] && Object.keys(n3.assign).length===7);
+    t('Themen-Beschriftung', puzzleTopicLabel(['Brüche',''],0)==='Thema A · Brüche' && puzzleTopicLabel(['Brüche',''],1)==='Thema B' && puzzleTopicLabel(null,2)==='Thema C');
+  });
+
+  // ---- Timer ----
+  grp('Timer: Anzeige und Eingabe', t=>{
+    t('5 min -> 05:00', timerFmt(300000)==='05:00');
+    t('angebrochene Sekunde zählt noch (59,2 s -> 01:00)', timerFmt(59200)==='01:00');
+    t('0 -> 00:00', timerFmt(0)==='00:00' && timerFmt(-500)==='00:00');
+    t('ab einer Stunde mit Stunden (1:01:05)', timerFmt(3665000)==='1:01:05');
+    t('Stoppuhr rundet ab (1,9 s -> 00:01)', timerFmt(1900,true)==='00:01');
+    t('Minuten mit Komma', timerParseMin('1,5')===1.5 && timerParseMin('2.5')===2.5 && timerParseMin(7)===7);
+    t('Unsinn und 0 -> null', timerParseMin('abc')===null && timerParseMin('')===null && timerParseMin('0')===null && timerParseMin('-3')===null);
+    t('Obergrenze 180 min', timerParseMin('999')===180);
+    t('Ausgabe mit Komma', timerFmtMin(1.5)==='1,5' && timerFmtMin(5)==='5');
+  });
+  grp('Timer: Phasen laufen durch (ohne Automatik)', t=>{
+    const tm=timerNew([{name:'A',min:3},{name:'B',min:1}]); let ev;
+    t('frisch: bereit, 3 min', tm.status==='idle' && timerRemaining(tm,0)===180000);
+    t('Start', timerStart(tm,1000)===true && tm.status==='running');
+    t('zweiter Start wirkt nicht', timerStart(tm,1500)===false);
+    t('nach 60 s noch 2 min', timerRemaining(tm,61000)===120000);
+    ev=timerTick(tm,100000,{warn:true}); t('vor der letzten Minute kein Ton', ev.length===0);
+    ev=timerTick(tm,121000,{warn:true}); t('Vorwarnung bei 60 s Rest', ev.length===1 && ev[0]==='warn');
+    ev=timerTick(tm,130000,{warn:true}); t('Vorwarnung nur einmal', ev.length===0);
+    ev=timerTick(tm,181000,{warn:true}); t('Phasenende gemeldet', ev.length===1 && ev[0]==='phaseEnd');
+    t('wartet auf die Lehrkraft', tm.status==='phaseDone' && tm.idx===0 && timerRemaining(tm,999999)===0);
+    ev=timerTick(tm,190000,{warn:true}); t('kein zweites Phasenende', ev.length===0);
+    t('Start geht in Phase 2', timerStart(tm,200000)===true && tm.idx===1 && tm.status==='running' && timerRemaining(tm,200000)===60000);
+    ev=timerTick(tm,230000,{warn:true}); t('kurze Phase (unter 2 min) ohne Vorwarnung', ev.length===0);
+    ev=timerTick(tm,260000,{warn:true}); t('letzte Phase: fertig', ev.length===1 && ev[0]==='done' && tm.status==='done');
+    t('nach Ende kein Start mehr', timerStart(tm,270000)===false);
+    timerReset(tm); t('Zurücksetzen: wieder Phase 1, bereit', tm.idx===0 && tm.status==='idle' && timerRemaining(tm,0)===180000);
+  });
+  grp('Timer: Automatik, Pause, Überspringen', t=>{
+    const tm=timerNew([{name:'A',min:2},{name:'B',min:2,view:'stamm'}]); timerStart(tm,0);
+    let ev=timerTick(tm,50000,{warn:false,auto:true}); t('ohne Vorwarnung kein Ton', ev.length===0 && timerTick(tm,70000,{warn:false,auto:true}).length===0);
+    ev=timerTick(tm,120000,{warn:false,auto:true});
+    t('Automatik: Phasenende und Start der nächsten', ev.join()==='phaseEnd,phaseStart' && tm.idx===1 && tm.status==='running');
+    t('Phase 2 läuft voll ab jetzt', timerRemaining(tm,120000)===120000 && tm.phases[1].view==='stamm');
+    t('Pause', timerPause(tm,150000)===true && tm.status==='paused');
+    t('Pause hält die Restzeit fest', timerRemaining(tm,999999)===90000);
+    t('Pause im Stand wirkt nicht', timerPause(tm,160000)===false);
+    t('Ticks in der Pause tun nichts', timerTick(tm,999999,{auto:true}).length===0 && tm.status==='paused');
+    t('Weiter', timerStart(tm,300000)===true && timerRemaining(tm,330000)===60000);
+    const t2=timerNew([{name:'A',min:2},{name:'B',min:4}]); timerStart(t2,0);
+    t('Überspringen im Lauf: nächste Phase läuft', timerNext(t2,5000,true)===true && t2.idx===1 && t2.status==='running' && timerRemaining(t2,5000)===240000);
+    t('nach der letzten Phase kein Überspringen', timerNext(t2,6000,true)===false);
+    const t3=timerNew([{name:'A',min:2},{name:'B',min:4}]);
+    t('Überspringen im Stand: nächste Phase bereit', timerNext(t3,0,false)===true && t3.idx===1 && t3.status==='idle' && timerRemaining(t3,0)===240000);
+  });
+  grp('Timer: Zeit zugeben und abziehen', t=>{
+    const tm=timerNew([{name:'A',min:5},{name:'B',min:5}]);
+    t('+1 min im Stand', timerAdjust(tm,60000,0)===true && timerRemaining(tm,0)===360000);
+    t('−1 min im Stand', timerAdjust(tm,-60000,0)===true && timerRemaining(tm,0)===300000);
+    timerStart(tm,0);
+    t('+1 min im Lauf', timerAdjust(tm,60000,10000)===true && timerRemaining(tm,10000)===350000);
+    for(let i=0;i<9;i++) timerAdjust(tm,-60000,10000);
+    t('Abziehen endet bei 1 s, nie darunter', timerRemaining(tm,10000)===1000 && tm.status==='running');
+    timerTick(tm,20000,{}); t('danach Phasenende', tm.status==='phaseDone');
+    t('−1 min nach Ablauf wirkt nicht', timerAdjust(tm,-60000,21000)===false);
+    t('+1 min nach Ablauf: Verlängerung läuft sofort, gleiche Phase', timerAdjust(tm,60000,21000)===true && tm.status==='running' && tm.idx===0 && timerRemaining(tm,21000)===60000);
+    t('Verlängerung ohne erneute Vorwarnung', timerTick(tm,22000,{warn:true}).length===0);
+    t('Verlängerung endet wieder mit Phasenende', timerTick(tm,81000,{warn:true}).join()==='phaseEnd');
+    timerStart(tm,90000); timerTick(tm,390000,{});
+    t('am Schluss fertig', tm.status==='done');
+    t('+1 min nach dem Schluss verlängert die letzte Phase', timerAdjust(tm,60000,400000)===true && tm.status==='running' && tm.idx===1);
+  });
+  grp('Timer: Stoppuhr (zählt hoch)', t=>{
+    const tm=timerNew([{name:'Stoppuhr',min:0}], true);
+    t('frisch 0', timerRemaining(tm,5000)===0 && tm.status==='idle');
+    timerStart(tm,1000);
+    t('zählt hoch', timerRemaining(tm,4000)===3000);
+    t('kein Ton, kein Ende', timerTick(tm,9999999,{warn:true,auto:true}).length===0 && tm.status==='running');
+    timerPause(tm,6000);
+    t('Pause hält die Zeit', timerRemaining(tm,99999)===5000);
+    timerStart(tm,10000);
+    t('läuft weiter ab dem alten Stand', timerRemaining(tm,12000)===7000);
+    t('kein Überspringen, kein Zugeben', timerNext(tm,12000,true)===false && timerAdjust(tm,60000,12000)===false);
+    timerReset(tm); t('Zurücksetzen auf 0', timerRemaining(tm,0)===0 && tm.status==='idle');
+  });
+  grp('Timer: Vorlagen und gespeicherte Phasen', t=>{
+    // Aus der Liste abgeleitet, nicht einzeln aufgezählt: jede Vorlage muss startbar sein.
+    t('es gibt Vorlagen', TIMER_PRESETS.length>=4);
+    t('Kennungen eindeutig', new Set(TIMER_PRESETS.map(p=>p.id)).size===TIMER_PRESETS.length);
+    t('jede Vorlage hat Namen und Phasen', TIMER_PRESETS.every(p=>typeof p.name==='string' && p.name && Array.isArray(p.phases) && p.phases.length>=1));
+    t('jede Abwärts-Vorlage übersteht die Prüfung unverändert', TIMER_PRESETS.filter(p=>!p.up).every(p=>{ const n=timerNormPhases(p.phases); return n && n.length===p.phases.length && n.every((x,i)=>x.name===p.phases[i].name && x.min===p.phases[i].min); }));
+    t('jede Vorlage ergibt einen startbaren Timer', TIMER_PRESETS.every(p=>{ const tm=timerNew(p.phases,p.up); return timerStart(tm,0)===true; }));
+    const pz=TIMER_PRESETS.find(p=>p.id==='puzzle');
+    t('Gruppenpuzzle: Expertengruppen vor Stammgruppen', !!pz && pz.phases.findIndex(x=>x.view==='experten')>=0 && pz.phases.findIndex(x=>x.view==='experten')<pz.phases.findIndex(x=>x.view==='stamm'));
+    t('gespeicherte Phasen: Kaputtes -> null', timerNormPhases(null)===null && timerNormPhases([])===null && timerNormPhases([{name:'x',min:'abc'}])===null);
+    const n=timerNormPhases([{name:'  Lesen ',min:'2,5',view:'experten'},{min:3,view:'quatsch'},null,{name:'weg',min:0}]);
+    t('gespeicherte Phasen: bereinigt', n.length===2 && n[0].name==='Lesen' && n[0].min===2.5 && n[0].view==='experten' && n[1].name==='Phase' && n[1].view===null);
+    t('ohne Phasen entsteht trotzdem ein Timer', timerNew([]).phases.length===1);
+  });
+
+  return groups;
+}
+if (typeof window !== 'undefined') window.runSelfTests = runSelfTests;
+
+// ===========================================================================
+//  App (Browser). Im Node-Selbsttest-Sandbox (kein `location`) NICHT gestartet,
+//  damit der Runner den reinen Kern isoliert prüft.
+// ===========================================================================
+function initApp(){
+  const KEY='sonstiges_klassenraum_tools_v1';
+  let storageOK=true;
+  const $ = id => document.getElementById(id);
+  function loadPersist(){ try{ const r=localStorage.getItem(KEY); return r?JSON.parse(r):null; }catch(e){ storageOK=false; return null; } }
+  function savePersist(){ try{ localStorage.setItem(KEY, JSON.stringify({classes:state.classes, activeId:state.activeId})); }catch(e){ storageOK=false; $('storageWarn').hidden=false; } }
+
+  let _ctr=0;
+  const newId = p => { _ctr++; return p+'_'+Date.now().toString(36)+_ctr.toString(36); };
+
+  const state = { classes:[], activeId:null, present:{}, round:null, current:null, grpSel:null, tempRoles:[], grpDraw:null, grpCalled:null, pzSel:null, pzView:'stamm' };
+  const activeClass = () => state.classes.find(c=>c.id===state.activeId) || null;
+  function ensurePresent(cid){ const c=state.classes.find(x=>x.id===cid); if(c && !state.present[cid]) state.present[cid]=new Set(c.students.map(s=>s.id)); }
+  function presentIds(){ const c=activeClass(); if(!c) return []; ensurePresent(c.id); const set=state.present[c.id]; return c.students.filter(s=>set.has(s.id)).map(s=>s.id); }
+  const studentById = id => { const c=activeClass(); return c ? c.students.find(s=>s.id===id) : null; };
+
+  // ---- Klasse / Schüler ----
+  function addClass(name){ const c={id:newId('cls'), name:name||'Neue Klasse', students:[]}; state.classes.push(c); state.activeId=c.id; ensurePresent(c.id); state.round=null; state.current=null; savePersist(); renderAll(); }
+  function addStudentsBulk(text){ const c=activeClass(); if(!c) return; text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean).forEach(name=>{ const s=normStudent({id:newId('stu'), name}); c.students.push(s); if(state.present[c.id]) state.present[c.id].add(s.id); }); invalidateEinteilung(c); savePersist(); renderAll(); }
+  function deleteStudent(sid){ const c=activeClass(); if(!c) return; c.students=c.students.filter(s=>s.id!==sid); c.students.forEach(s=>{ s.nieMit=s.nieMit.filter(x=>x!==sid); s.mussMit=s.mussMit.filter(x=>x!==sid); }); if(state.present[c.id]) state.present[c.id].delete(sid); if(state.round){ state.round.called=state.round.called.filter(x=>x!==sid); state.round.pool=state.round.pool.filter(x=>x!==sid); } if(state.current===sid) state.current=null; invalidateEinteilung(c); savePersist(); renderAll(); }
+  function cycleNiveau(sid){ const s=studentById(sid); if(!s) return; s.niveau = s.niveau==='A'?'B':s.niveau==='B'?'C':'A'; savePersist(); renderRoster(); }
+  function toggleNieMit(sid, otherId){ const c=activeClass(); if(!c) return; model.toggleNieMit(c, sid, otherId); savePersist(); renderRoster(); renderState(); }
+  function toggleMussMit(sid, otherId){ const c=activeClass(); if(!c) return; model.toggleMussMit(c, sid, otherId); savePersist(); renderRoster(); renderState(); }
+  // Gruppeneinteilung ist an den Roster gebunden: strukturelle Änderung entwertet sie.
+  function invalidateEinteilung(c){ if(c){ c.einteilung=null; c.puzzle=null; c._pzInfeasible=null; } }
+  // Aus togglePresent gehoben, weil "Alle da" / "Alle abwesend" dieselbe Nachfuehrung
+  // brauchen: Abwesende aus der laufenden Runde nehmen, Topf aus den offenen Anwesenden neu.
+  function syncRoundToPresence(){ const c=activeClass(); if(!c || !state.round) return; ensurePresent(c.id); const set=state.present[c.id];
+    state.round.called=state.round.called.filter(x=>set.has(x));
+    const remaining=presentIds().filter(x=>!state.round.called.includes(x));
+    state.round.pool=core.shuffle(remaining);
+    if(state.current!=null && !set.has(state.current)) state.current=null; }
+  function togglePresent(sid){ const c=activeClass(); if(!c) return; ensurePresent(c.id); const set=state.present[c.id]; set.has(sid)?set.delete(sid):set.add(sid); syncRoundToPresence(); renderAll(); }
+  function allPresent(){ const c=activeClass(); if(!c) return; state.present[c.id]=new Set(c.students.map(s=>s.id)); syncRoundToPresence(); renderAll(); }
+  function nonePresent(){ const c=activeClass(); if(!c) return; state.present[c.id]=new Set(); syncRoundToPresence(); renderAll(); }
+  // Löscht ALLES inkl. Beispielklasse; kein Re-Seed. Leerer Zustand bleibt (auch nach Reload) —
+  // Demo kehrt nur bei komplett fehlendem Speicher-Eintrag zurück (echter Erststart).
+  function deleteAll(){ state.classes=[]; state.activeId=null; state.present={}; state.round=null; state.current=null; _resetGrpTransient(); savePersist(); renderAll(); }
+
+  // ---- Aufrufer (nutzt getesteten core) ----
+  function ensureRound(){ if(!state.round || state.round.classId!==state.activeId){ state.round=core.makeRound(presentIds()); state.round.classId=state.activeId; } }
+  function drawNext(){ const c=activeClass(); if(!c) return; ensureRound();
+    if(state.round.pool.length===0){ state.round=core.makeRound(presentIds()); state.round.classId=state.activeId; if(state.round.pool.length===0){ state.current=null; renderAufrufer(); return; } }
+    state.current=core.draw(state.round); animateReveal(); renderAufrufer(); renderState(); }
+  function skipCurrent(){ if(state.current==null || !state.round) return; const cur=state.current; const i=state.round.called.lastIndexOf(cur); if(i>=0) state.round.called.splice(i,1); const pos=Math.floor(Math.random()*(state.round.pool.length+1)); state.round.pool.splice(pos,0,cur); state.current=null; drawNext(); }
+  function resetRound(){ state.round=null; state.current=null; renderAufrufer(); renderState(); }
+
+  // ---- Gruppenmixer (nutzt getesteten mixGroups + assignRoles + moveStudent/swapStudents) ----
+  const ROLE_SUGGEST = ['Zeitwächter:in','Moderator:in','Schreiber:in','Sprecher:in','Materialwart:in'];
+  function grpCfg(){ const c=activeClass(); if(!c) return null;
+    if(!c.groupCfg) c.groupCfg={ mode:'hetero', useSize:false, val:'4', onlyPresent:true, roles:null };
+    if(!c.groupCfg.roles) c.groupCfg.roles = ROLE_SUGGEST.map(n=>({name:n, on:false}));
+    return c.groupCfg; }
+  function grpMembers(){ const c=activeClass(); if(!c) return []; const cfg=grpCfg();
+    const set=new Set(cfg.onlyPresent ? presentIds() : c.students.map(s=>s.id));
+    return c.students.filter(s=>set.has(s.id)); }
+  // Aktive Ämter = angehakte persistente + angehakte Sitzungs-Ämter (Letztere flüchtig, state.tempRoles).
+  function activeRoles(){ const cfg=grpCfg(); const p=cfg?cfg.roles.filter(r=>r.on).map(r=>r.name):[];
+    const t=state.tempRoles.filter(r=>r.on).map(r=>r.name); return p.concat(t); }
+  function randomCode(){ const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s=''; for(let i=0;i<4;i++) s+=A[Math.floor(Math.random()*A.length)]; return s; }
+  function reassignRoles(e){ const roles=activeRoles(); e.roleMap={}; e.groups.forEach((g,i)=>{ Object.assign(e.roleMap, assignRoles(g, roles, _mixHashSeed(e.code)+i+1)); }); }
+  function buildEinteilung(code){
+    const cfg=grpCfg(); const members=grpMembers();
+    const mode=effectiveMixMode(cfg.mode, SHOW_NIVEAU);
+    const opts={ students:members, mode:mode, seed:code };
+    const n=parseInt(cfg.val,10);
+    if(cfg.useSize) opts.size=Math.max(2, n||4); else opts.count=Math.max(1, n||1);
+    const res=mixGroups(opts);
+    if(res.infeasible) return { infeasible:res.infeasible };
+    const e={ code, mode:mode, groups:res.groups, roleMap:{}, moved:false };
+    reassignRoles(e); return e;
+  }
+  function _resetGrpTransient(){ state.grpSel=null; state.grpDraw=null; state.grpCalled=null; state.pzSel=null; }
+  function doMix(code){ const c=activeClass(); if(!c) return; _resetGrpTransient(); const e=buildEinteilung(code);
+    if(e.infeasible){ c.einteilung=null; c._infeasible=e.infeasible; } else { c.einteilung=e; c._infeasible=null; }
+    savePersist(); renderGruppen(); }
+  // Kopf antippen: erst markieren; zweite ANDERE Person -> Tausch; freie Gruppenfläche -> Verschieben.
+  function grpPickName(id){ const c=activeClass(); const e=c&&c.einteilung; if(!e) return;
+    if(state.grpSel==null){ state.grpSel=id; renderBoard(); return; }
+    if(state.grpSel===id){ state.grpSel=null; renderBoard(); return; }
+    swapStudents(e, state.grpSel, id, activeRoles());
+    state.grpSel=null; state.grpCalled=null; savePersist(); renderGruppen(); }
+  function grpMoveToCard(gi){ const c=activeClass(); const e=c&&c.einteilung; if(!e||state.grpSel==null) return;
+    moveStudent(e, state.grpSel, gi, activeRoles());
+    state.grpSel=null; state.grpCalled=null; savePersist(); renderGruppen(); }
+  // Gruppen-Aufruf (2. Schritt): faire No-Repeat-Runde über die Gruppen (nutzt getesteten core).
+  function doGrpCall(){ const c=activeClass(); const e=c&&c.einteilung; if(!e||!e.groups.length) return;
+    if(!state.grpDraw || state.grpDraw.n!==e.groups.length || state.grpDraw.round.pool.length===0){
+      state.grpDraw={ n:e.groups.length, round:core.makeRound(e.groups.map((_,i)=>i)) }; }
+    state.grpCalled = core.draw(state.grpDraw.round); renderBoard(); }
+  // Verstöße nur MARKIEREN (Lehrerhoheit, §5): nieMit zusammen / mussMit getrennt.
+  function grpViolations(e){ const c=activeClass(); const byId={}; c.students.forEach(s=>byId[s.id]=s);
+    const grpOf={}; e.groups.forEach((g,i)=>g.forEach(id=>grpOf[id]=i));
+    const badIds=new Set(), badGrp=new Set();
+    e.groups.forEach((g,i)=>{ for(const id of g){ const s=byId[id]; if(!s) continue;
+      s.nieMit.forEach(o=>{ if(grpOf[o]===i){ badIds.add(id); badIds.add(o); badGrp.add(i); } });
+      s.mussMit.forEach(o=>{ if(grpOf[o]!==undefined && grpOf[o]!==i){ badIds.add(id); badIds.add(o); badGrp.add(i); badGrp.add(grpOf[o]); } });
+    }});
+    return { badIds, badGrp }; }
+  function renderRolePicker(){ const cfg=grpCfg(); const box=$('rolePicker'); box.innerHTML=''; if(!cfg) return;
+    const mk=(r, list, temp)=>{ const wrap=document.createElement('span'); wrap.className='role-item'+(temp?' temp':'');
+      const lab=document.createElement('label'); const cb=document.createElement('input'); cb.type='checkbox'; cb.checked=r.on;
+      cb.onchange=()=>{ r.on=cb.checked; const c=activeClass(); if(c&&c.einteilung) reassignRoles(c.einteilung); savePersist(); renderBoard(); };
+      lab.appendChild(cb); lab.appendChild(document.createTextNode(' '+r.name+(temp?' · Sitzung':''))); wrap.appendChild(lab);
+      const del=document.createElement('button'); del.className='role-del ghost'; del.textContent='✕'; del.title='Amt löschen';
+      del.onclick=()=>{ const i=list.indexOf(r); if(i>=0) list.splice(i,1); const c=activeClass(); if(c&&c.einteilung) reassignRoles(c.einteilung); savePersist(); renderGruppen(); };
+      wrap.appendChild(del); box.appendChild(wrap); };
+    cfg.roles.forEach(r=>mk(r, cfg.roles, false));
+    state.tempRoles.forEach(r=>mk(r, state.tempRoles, true));
+  }
+  // Anwesenheit direkt im Gruppen-Einstellungs-Modal korrigierbar (Wunsch Herr Derks
+  // 2026-09-02): der Umweg ueber den K-Dialog war mitten in der Stunde zu weit.
+  // Zwei Phasen mit Absicht: die Knoten werden nur neu gebaut, wenn sich der Roster
+  // aendert, danach nur noch der Zustand nachgezogen. Ein Vollaufbau bei jedem Haken
+  // ersetzt genau die Checkbox, die gerade angeklickt wurde — der zweite Klick trifft
+  // dann einen abgeloesten Knoten und verpufft (im Browser nachgestellt, 2026-09-02).
+  // Als Fabrik, weil Gruppenmixer und Gruppenpuzzle je eine eigene Liste mit eigenem Stand brauchen.
+  function makePresentPicker(boxId, countId){ let _presSig=null; return function(){
+    const c=activeClass(); const box=$(boxId);
+    const sig = c ? c.students.map(s=>s.id+'\u241f'+s.name).join('|') : '';
+    if(sig!==_presSig){
+      _presSig=sig; box.innerHTML='';
+      if(!c || !c.students.length){ const p=document.createElement('span'); p.className='pres-empty muted';
+        p.textContent='Keine Schüler:innen — im K-Dialog oben rechts anlegen.'; box.appendChild(p); }
+      else c.students.forEach(s=>{ const lab=document.createElement('label'); lab.dataset.sid=s.id;
+        const cb=document.createElement('input'); cb.type='checkbox'; cb.onchange=()=>togglePresent(s.id);
+        const nm=document.createElement('span'); nm.className='pn'; nm.textContent=s.name;
+        lab.appendChild(cb); lab.appendChild(nm); box.appendChild(lab); });
+    }
+    if(!c || !c.students.length){ $(countId).textContent=''; return; }
+    ensurePresent(c.id); const set=state.present[c.id];
+    Array.prototype.forEach.call(box.children, lab=>{ const sid=lab.dataset.sid; if(!sid) return;
+      const on=set.has(sid); lab.className = on?'':'off';
+      const cb=lab.querySelector('input'); if(cb && cb.checked!==on) cb.checked=on; });
+    $(countId).textContent='· '+presentIds().length+' von '+c.students.length+' da';
+  }; }
+  const renderPresentPicker=makePresentPicker('grpPresentList','grpPresentCount');
+  const renderPzPresentPicker=makePresentPicker('pzPresentList','pzPresentCount');
+  function renderGruppen(){ const c=activeClass(); const cfg=grpCfg(); renderPresentPicker(); if(!cfg){ $('grpBoard').innerHTML=''; $('grpEmpty').hidden=false; renderBoard(); return; }
+    document.querySelectorAll('#grpMode [data-mode]').forEach(b=>b.classList.toggle('active', b.dataset.mode===cfg.mode));
+    document.querySelectorAll('#grpBy [data-by]').forEach(b=>b.classList.toggle('active', (b.dataset.by==='size')===cfg.useSize));
+    $('grpValLab').textContent = cfg.useSize?'Größe je Gruppe':'Anzahl Gruppen';
+    $('grpSizeVal').value = cfg.val;
+    $('grpOnlyPresent').checked = cfg.onlyPresent;
+    const mem=grpMembers().length; $('grpCountInfo').textContent = mem+' '+(cfg.onlyPresent?'anwesend':'Köpfe');
+    renderRolePicker();
+    const inf=c && c._infeasible; $('grpInfeasible').hidden=!inf;
+    if(inf){ let msg=inf.reason; c.students.forEach(s=>{ msg=msg.split(s.id).join(s.name); }); $('grpInfeasible').textContent='Nicht lösbar: '+msg; }
+    renderBoard();
+  }
+  function renderBoard(){ const c=activeClass(); const e=c&&c.einteilung; const board=$('grpBoard');
+    board.innerHTML=''; board.className='grp-board'+(state.grpCalled!=null?' calling':'');
+    const has = !!(e && e.groups && e.groups.length);
+    $('grpEmpty').hidden = has || !!(c&&c._infeasible);
+    $('grpMoveHint').hidden = !has;
+    $('grpSeedIn').value = e? e.code : '';
+    $('grpSeedHint').hidden = !e;
+    if(e) $('grpSeedHint').textContent = e.moved
+      ? 'Manuell angepasst — der Code bildet die Handanordnung nicht ab (die bleibt aber auf diesem Gerät erhalten).'
+      : 'Gleiche Klasse, Anwesenheit, Größe'+(SHOW_NIVEAU?' & Modus':'')+' + gleicher Code → gleiche Gruppen.';
+    // Aufruf-Info
+    const ci=$('grpCallInfo'); if(state.grpCalled!=null && has && state.grpDraw){ ci.hidden=false; ci.innerHTML='📣 Aufgerufen: <strong>Gruppe '+(state.grpCalled+1)+'</strong> &nbsp;·&nbsp; schon dran '+state.grpDraw.round.called.length+'/'+state.grpDraw.n; } else ci.hidden=true;
+    if(!has) return;
+    const byId={}; c.students.forEach(s=>byId[s.id]=s);
+    const { badIds, badGrp }=grpViolations(e);
+    e.groups.forEach((g,gi)=>{
+      const card=document.createElement('div'); card.className='grp-card'+(badGrp.has(gi)?' bad':'')+(state.grpCalled===gi?' spotlight':''); card.style.animationDelay=(gi*60)+'ms';
+      if(state.grpSel!=null) card.classList.add('target');
+      card.onclick=(ev)=>{ if(ev.target.closest('li')) return; grpMoveToCard(gi); };
+      const h=document.createElement('h3'); h.innerHTML='Gruppe '+(gi+1)+' <span class="sz">'+g.length+'</span>'; card.appendChild(h);
+      const ul=document.createElement('ul'); ul.className='grp-mem';
+      g.forEach((id,mi)=>{ const s=byId[id]; if(!s) return; const li=document.createElement('li');
+        li.className=(state.grpSel===id?'sel':'')+(badIds.has(id)?' bad':'');
+        li.onclick=(ev)=>{ ev.stopPropagation(); grpPickName(id); };
+        const dot=document.createElement('span'); dot.className='dot'; dot.textContent=(mi+1); li.appendChild(dot);  // Team-Nummer statt Niveau (Beamer)
+        const nm=document.createElement('span'); nm.className='nm'; nm.textContent=s.name; li.appendChild(nm);
+        const role=e.roleMap[id]; if(role){ const r=document.createElement('span'); r.className='role'; r.textContent=role; li.appendChild(r); }
+        if(badIds.has(id)){ const f=document.createElement('span'); f.className='flag'; f.textContent='⚠'; f.title='Constraint verletzt (nie mit zusammen / muss mit getrennt)'; li.appendChild(f); }
+        ul.appendChild(li);
+      });
+      card.appendChild(ul); board.appendChild(card);
+    });
+  }
+
+  // ---- Gruppenpuzzle (nutzt getesteten buildPuzzle + puzzleSwap/puzzleMove/puzzleCheck) ----
+  // Themenfarben: nur vorhandene Variablen, der Buchstabe trägt die Unterscheidung mit.
+  const PZ_COLORS=['--blue','--brass-deep','--nA','--nB','--warn','--stage-glow','--blue-deeper','--brass-deeper'];
+  function pzCfg(){ const c=activeClass(); if(!c) return null;
+    if(!c.puzzleCfg || typeof c.puzzleCfg!=='object') c.puzzleCfg={ k:'4', topics:[] };
+    if(!Array.isArray(c.puzzleCfg.topics)) c.puzzleCfg.topics=[];
+    c.puzzleCfg.k=String(puzzleTopicCount(c.puzzleCfg.k));
+    return c.puzzleCfg; }
+  // Gemischt werden immer nur die Anwesenden (Anwesenheit steht im Einstellungs-Dialog).
+  function pzMembers(){ const c=activeClass(); if(!c) return []; const set=new Set(presentIds()); return c.students.filter(s=>set.has(s.id)); }
+  function doPuzzle(code){ const c=activeClass(); if(!c) return; state.pzSel=null; const cfg=pzCfg();
+    const r=buildPuzzle({ students:pzMembers(), k:cfg.k, seed:code });
+    if(r.infeasible){ c.puzzle=null; c._pzInfeasible=r.infeasible; }
+    else { c.puzzle={ code:code, k:r.k, stammCount:r.stammCount, assign:r.assign, moved:false }; c._pzInfeasible=null; }
+    savePersist(); renderPuzzle(); }
+  // Kopf antippen: erst markieren; zweite ANDERE Person -> Tausch; freie Gruppenfläche -> Verschieben.
+  function pzPick(id){ const c=activeClass(); const p=c&&c.puzzle; if(!p) return;
+    if(state.pzSel==null){ state.pzSel=id; renderPzBoard(); return; }
+    if(state.pzSel===id){ state.pzSel=null; renderPzBoard(); return; }
+    puzzleSwap(p, state.pzSel, id); state.pzSel=null; savePersist(); renderPzBoard(); }
+  function pzMoveTo(gi){ const c=activeClass(); const p=c&&c.puzzle; if(!p||state.pzSel==null) return;
+    puzzleMove(p, state.pzSel, state.pzView, gi); state.pzSel=null; savePersist(); renderPzBoard(); }
+  // Themenfelder nur neu bauen, wenn sich Klasse oder Themenzahl ändert — sonst verliert
+  // das Feld, in das gerade gewechselt wurde, den Fokus (gleiche Falle wie bei der Anwesenheit).
+  let _pzTopSig=null;
+  function renderPzSettings(){ const c=activeClass(); const cfg=pzCfg(); const box=$('pzTopics');
+    if(!cfg){ box.innerHTML=''; _pzTopSig=null; $('pzCountInfo').textContent=''; return; }
+    const k=puzzleTopicCount(cfg.k); $('pzK').value=cfg.k;
+    const sig=c.id+'|'+k;
+    if(sig!==_pzTopSig){ _pzTopSig=sig; box.innerHTML='';
+      for(let t=0;t<k;t++){ const lab=document.createElement('label');
+        const dot=document.createElement('span'); dot.className='pz-dot'; dot.textContent=PUZZLE_LETTERS[t]; dot.style.background='var('+PZ_COLORS[t]+')';
+        const inp=document.createElement('input'); inp.type='text'; inp.maxLength=40; inp.placeholder='Name (freiwillig)'; inp.setAttribute('aria-label','Name von Thema '+PUZZLE_LETTERS[t]);
+        inp.value=(typeof cfg.topics[t]==='string') ? cfg.topics[t] : '';
+        inp.onchange=()=>{ const cf=pzCfg(); if(!cf) return; cf.topics[t]=inp.value.trim(); savePersist(); renderPzBoard(); };
+        lab.appendChild(dot); lab.appendChild(inp); box.appendChild(lab); } }
+    const n=pzMembers().length; const v=puzzlePreview(n,k);
+    $('pzCountInfo').textContent = !v.ok ? n+' anwesend — zu wenige für '+k+' Themen'
+      : n+' anwesend → '+v.stamm+' Stammgruppe'+(v.stamm===1?'':'n')+(v.rest ? ', dazu '+v.rest+' Tandem'+(v.rest===1?'':'s') : ', geht glatt auf'); }
+  function renderPzBoard(){ const c=activeClass(); const p=c&&c.puzzle; const cfg=pzCfg(); const board=$('pzBoard'); board.innerHTML='';
+    const exp = state.pzView==='experten';
+    document.querySelectorAll('#pzView [data-pz]').forEach(b=>b.classList.toggle('active', b.dataset.pz===state.pzView));
+    const inf=c&&c._pzInfeasible; $('pzInfeasible').hidden=!inf;
+    if(inf){ let msg=inf.reason; c.students.forEach(s=>{ msg=msg.split(s.id).join(s.name); }); $('pzInfeasible').textContent='Nicht lösbar: '+msg; }
+    const has = !!(p && p.stammCount);
+    $('pzEmpty').hidden = has || !!inf;
+    $('pzMoveHint').hidden = !has;
+    $('pzSeedIn').value = p ? p.code : '';
+    $('pzSeedHint').hidden = !p;
+    if(p) $('pzSeedHint').textContent = p.moved
+      ? 'Manuell angepasst — der Code bildet die Handanordnung nicht ab (die bleibt aber auf diesem Gerät erhalten).'
+      : 'Gleiche Klasse, Anwesenheit, Themenzahl + gleicher Code → gleiches Gruppenpuzzle.';
+    const info=$('pzInfo'); info.hidden=!has;
+    if(!has) return;
+    info.innerHTML = exp
+      ? '<strong>Expertengruppen</strong> &nbsp;·&nbsp; Alle mit demselben Thema arbeiten zusammen. Die Zahl zeigt die Stammgruppe.'
+      : '<strong>Stammgruppen</strong> &nbsp;·&nbsp; Jedes Thema ist vertreten. Der Buchstabe zeigt das Thema.';
+    const byId={}; c.students.forEach(s=>byId[s.id]=s);
+    const order=c.students.map(s=>s.id);
+    const groups=puzzleGroups(p, state.pzView, order); const chk=puzzleCheck(p);
+    // Verstöße nur MARKIEREN (Lehrerhoheit): „nie mit" in derselben Gruppe der gezeigten Ansicht,
+    // „muss mit" in getrennten Stammgruppen.
+    const bad=new Set();
+    groups.forEach(g=>g.forEach(id=>{ const s=byId[id]; if(!s) return; s.nieMit.forEach(o=>{ if(g.includes(o)){ bad.add(id); bad.add(o); } }); }));
+    if(!exp) order.forEach(id=>{ const s=byId[id], a=p.assign[id]; if(!s||!a) return; s.mussMit.forEach(o=>{ const b=p.assign[o]; if(b && b.s!==a.s){ bad.add(id); bad.add(o); } }); });
+    groups.forEach((g,gi)=>{
+      const miss = exp ? [] : chk[gi].missing;
+      const card=document.createElement('div'); card.className='grp-card'+((miss.length || g.some(id=>bad.has(id)))?' bad':''); card.style.animationDelay=(gi*60)+'ms';
+      if(state.pzSel!=null) card.classList.add('target');
+      card.onclick=(ev)=>{ if(ev.target.closest('li')) return; pzMoveTo(gi); };
+      const h=document.createElement('h3'); const hl=document.createElement('span'); hl.className='pz-h';
+      if(exp){ const d=document.createElement('span'); d.className='pz-dot'; d.textContent=PUZZLE_LETTERS[gi]; d.style.background='var('+PZ_COLORS[gi]+')'; hl.appendChild(d); }
+      const ht=document.createElement('span'); ht.textContent = exp ? puzzleTopicLabel(cfg.topics, gi) : 'Stammgruppe '+(gi+1); hl.appendChild(ht);
+      const sz=document.createElement('span'); sz.className='sz'; sz.textContent=g.length;
+      h.appendChild(hl); h.appendChild(sz); card.appendChild(h);
+      const ul=document.createElement('ul'); ul.className='grp-mem';
+      if(!g.length){ const li=document.createElement('li'); li.className='pz-none'; li.textContent='niemand'; ul.appendChild(li); }
+      g.forEach(id=>{ const s=byId[id]; const a=p.assign[id]; if(!s||!a) return; const li=document.createElement('li');
+        li.className=(state.pzSel===id?'sel':'')+(bad.has(id)?' bad':'');
+        li.onclick=(ev)=>{ ev.stopPropagation(); pzPick(id); };
+        const dot=document.createElement('span');
+        if(exp){ dot.className='dot'; dot.textContent=(a.s+1); dot.title='Stammgruppe '+(a.s+1); }
+        else { dot.className='pz-dot'; dot.textContent=PUZZLE_LETTERS[a.t]; dot.style.background='var('+PZ_COLORS[a.t]+')'; dot.title=puzzleTopicLabel(cfg.topics, a.t); }
+        li.appendChild(dot);
+        const nm=document.createElement('span'); nm.className='nm'; nm.textContent=s.name; li.appendChild(nm);
+        const tn=(typeof cfg.topics[a.t]==='string') ? cfg.topics[a.t].trim() : '';
+        if(!exp && tn){ const r=document.createElement('span'); r.className='role'; r.textContent=tn; li.appendChild(r); }
+        if(chk[a.s] && chk[a.s].doubled.includes(a.t)){ const r=document.createElement('span'); r.className='role'; r.textContent='Tandem'; r.title='Zwei Köpfe teilen sich in ihrer Stammgruppe dieses Thema'; li.appendChild(r); }
+        if(bad.has(id)){ const f=document.createElement('span'); f.className='flag'; f.textContent='⚠'; f.title='Constraint verletzt (nie mit zusammen / muss mit getrennt)'; li.appendChild(f); }
+        ul.appendChild(li);
+      });
+      card.appendChild(ul);
+      if(miss.length){ const m=document.createElement('div'); m.className='pz-miss'; m.textContent='⚠ ohne '+miss.map(t=>'Thema '+PUZZLE_LETTERS[t]).join(', '); card.appendChild(m); }
+      board.appendChild(card);
+    });
+  }
+  function renderPuzzle(){ renderPzPresentPicker(); renderPzSettings(); renderPzBoard(); }
+  const openPzSettings=()=>{ $('pzSettings').hidden=false; renderPuzzle(); };
+  const closePzSettings=()=>{ $('pzSettings').hidden=true; };
+  document.querySelectorAll('#pzView [data-pz]').forEach(b=>b.onclick=()=>{ state.pzView=b.dataset.pz; state.pzSel=null; renderPzBoard(); });
+  $('btnPzMix').onclick=()=>doPuzzle(randomCode());
+  $('btnPzSeedApply').onclick=()=>{ const v=$('pzSeedIn').value.trim().toUpperCase(); if(v) doPuzzle(v); };
+  $('pzSeedIn').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); const v=$('pzSeedIn').value.trim().toUpperCase(); if(v) doPuzzle(v); } });
+  $('pzK').onchange=()=>{ const cfg=pzCfg(); if(!cfg) return; cfg.k=String(puzzleTopicCount($('pzK').value)); savePersist(); renderPzSettings(); };
+  $('btnPzSettings').onclick=openPzSettings;
+  $('btnPzSettingsClose').onclick=closePzSettings;
+  $('pzSettings').onclick=e=>{ if(e.target===$('pzSettings')) closePzSettings(); };
+  $('btnPzAllPresent').onclick=()=>allPresent();
+  $('btnPzNonePresent').onclick=()=>nonePresent();
+  $('btnPzTimer').onclick=()=>openTimerFor('puzzle');
+
+  // ---- Timer (Popup; nutzt den getesteten Timer-Kern) ----
+  // Eigener Speicher-Schlüssel: nur Einstellungen (Ton, Vorlage, eigene Zeiten), keine Schülerdaten.
+  const TKEY='sonstiges_klassenraum_timer_v1';
+  const tcfg={ sound:true, warn:true, auto:false, preset:'frei', custom:{} };
+  try{ const r=localStorage.getItem(TKEY); const o=r?JSON.parse(r):null;
+    if(o && typeof o==='object'){ ['sound','warn','auto'].forEach(k=>{ if(typeof o[k]==='boolean') tcfg[k]=o[k]; });
+      if(TIMER_PRESETS.some(p=>p.id===o.preset)) tcfg.preset=o.preset;
+      if(o.custom && typeof o.custom==='object') tcfg.custom=o.custom; } }catch(e){}
+  function saveTcfg(){ try{ localStorage.setItem(TKEY, JSON.stringify(tcfg)); }catch(e){} }
+  const tPreset=()=>TIMER_PRESETS.find(p=>p.id===tcfg.preset) || TIMER_PRESETS[0];
+  function tPhases(){ const p=tPreset(); return (!p.up && timerNormPhases(tcfg.custom[p.id])) || p.phases; }
+  let timer=null, _tInt=null, _tBig=false, _tLock=null;
+  // Belegt = es läuft oder steht mitten in einer Folge; dann weder Vorlage noch Phasen ändern.
+  const tBusy=()=> timer.status==='running' || timer.status==='paused' || timer.status==='phaseDone' || (timer.status==='idle' && timer.idx>0);
+
+  // Töne über WebAudio (keine Datei, offline). Der Kontext entsteht erst bei einem Klick,
+  // sonst blockiert ihn der Browser.
+  let _ac=null;
+  function tAudio(){ try{ if(!_ac){ const C=window.AudioContext||window.webkitAudioContext; if(!C) return null; _ac=new C(); } if(_ac.state==='suspended') _ac.resume(); return _ac; }catch(e){ return null; } }
+  const T_SOUNDS={ warn:[[660,0,.3]], phaseEnd:[[784,0,.5],[988,.3,.8]], done:[[784,0,.45],[988,.3,.45],[1175,.6,1.2]] };
+  function playSound(kind, force){ if(!tcfg.sound && !force) return; const ac=tAudio(); if(!ac) return;
+    (T_SOUNDS[kind]||[]).forEach(n=>{ try{ const o=ac.createOscillator(), g=ac.createGain(); const t0=ac.currentTime+n[1];
+      o.type='sine'; o.frequency.value=n[0];
+      g.gain.setValueAtTime(0.0001,t0); g.gain.exponentialRampToValueAtTime(0.5,t0+0.02); g.gain.exponentialRampToValueAtTime(0.0001,t0+n[2]);
+      o.connect(g); g.connect(ac.destination); o.start(t0); o.stop(t0+n[2]+0.05); }catch(e){} }); }
+
+  function tLoop(){ if(_tInt==null) _tInt=setInterval(tTick,200); }
+  function tStopLoop(){ if(_tInt!=null){ clearInterval(_tInt); _tInt=null; } }
+  // Beginnt eine Phase mit Ansichts-Vermerk und ist das Gruppenpuzzle offen, zeigt das Board die passenden Gruppen.
+  function tPhaseBegin(){ const ph=timer.phases[timer.idx]; if(ph && ph.view && !$('view-puzzle').hidden){ state.pzView=ph.view; state.pzSel=null; renderPzBoard(); } }
+  function tTick(){ const ev=timerTick(timer, Date.now(), { warn:tcfg.warn, auto:tcfg.auto });
+    ev.forEach(e=>{ if(e==='phaseStart') tPhaseBegin(); else playSound(e); });
+    if(ev.includes('phaseEnd') || ev.includes('done')) $('timerPanel').hidden=false;   // das Popup meldet sich
+    if(timer.status!=='running') tStopLoop();
+    renderTimer(); }
+  function tToggle(){ const now=Date.now(); tAudio();
+    if(timer.status==='running'){ timerPause(timer, now); tStopLoop(); }
+    else if(timer.status==='done'){ timerReset(timer); }
+    else { const fresh = timer.status!=='paused'; if(timerStart(timer, now)){ if(fresh) tPhaseBegin(); tLoop(); } }
+    renderTimer(); }
+  function tSkip(){ const now=Date.now(); const run=timer.status==='running'; if(timerNext(timer, now, run)){ if(run) tPhaseBegin(); else tStopLoop(); } renderTimer(); }
+  function tAdjust(d){ tAudio(); if(timerAdjust(timer, d, Date.now()) && timer.status==='running') tLoop(); renderTimer(); }
+  function tResetAll(){ tStopLoop(); timerReset(timer); renderTimer(); }
+  function tBuild(keepRows){ tStopLoop(); timer=timerNew(tPhases(), tPreset().up); renderTimerSteps(); if(!keepRows) renderTimerEdit(); renderTimer(); }
+  function tSetBig(on){ _tBig=!!on; $('timerPanel').classList.toggle('big', _tBig); $('btnTimerBig').textContent = _tBig ? '⤡ Klein' : '⤢ Groß'; }
+  function tOpen(){ $('timerPanel').hidden=false; renderTimer(); }
+  function tClose(){ tSetBig(false); $('timerPanel').hidden=true; }
+  // Öffnet den Timer mit einer Vorlage. Ein laufender Timer wird dabei nie ersetzt.
+  function openTimerFor(id){ if(!tBusy() && tcfg.preset!==id && TIMER_PRESETS.some(p=>p.id===id)){ tcfg.preset=id; saveTcfg(); $('timerPreset').value=id; tBuild(); } tOpen(); }
+
+  function renderTimerSteps(){ const box=$('timerSteps'); box.innerHTML=''; const p=tPreset(); const list=tPhases();
+    box.hidden = !!p.up || list.length<2;
+    if(box.hidden) return;
+    list.forEach(ph=>{ const sp=document.createElement('span'); sp.className='chip'; sp.textContent=ph.name+' · '+timerFmtMin(ph.min)+' min'; box.appendChild(sp); }); }
+  // Eigene Zeiten je Vorlage. Name und Minuten ändern baut die Zeilen NICHT neu (Fokus bleibt),
+  // nur Hinzufügen, Löschen und „Standard-Zeiten" tun das.
+  function tEdit(fn, keepRows){ const p=tPreset(); if(p.up || tBusy()) return;
+    const list=tPhases().map(x=>({ name:x.name, min:x.min, view:x.view||null })); fn(list);
+    const norm=timerNormPhases(list); if(!norm) return;
+    tcfg.custom[p.id]=norm; saveTcfg(); tBuild(keepRows); }
+  function renderTimerEdit(){ const box=$('timerEditRows'); box.innerHTML=''; _tLock=null; const p=tPreset();
+    $('timerEdit').hidden = !!p.up;
+    if(p.up) return;
+    const list=tPhases();
+    list.forEach((ph,i)=>{ const row=document.createElement('div'); row.className='timer-edit-row';
+      const nm=document.createElement('input'); nm.type='text'; nm.className='nm'; nm.maxLength=40; nm.value=ph.name; nm.setAttribute('aria-label','Name der Phase '+(i+1));
+      nm.onchange=()=>{ const v=nm.value.trim()||'Phase'; nm.value=v; tEdit(l=>{ l[i].name=v; }, true); };
+      const mn=document.createElement('input'); mn.type='text'; mn.className='mn'; mn.inputMode='decimal'; mn.value=timerFmtMin(ph.min); mn.setAttribute('aria-label','Minuten der Phase '+(i+1));
+      mn.onchange=()=>{ const m=timerParseMin(mn.value); if(m==null){ mn.value=timerFmtMin(tPhases()[i].min); return; } mn.value=timerFmtMin(m); tEdit(l=>{ l[i].min=m; }, true); };
+      const un=document.createElement('span'); un.className='muted'; un.textContent='min';
+      row.appendChild(nm); row.appendChild(mn); row.appendChild(un);
+      if(list.length>1){ const del=document.createElement('button'); del.className='role-del ghost'; del.textContent='✕'; del.title='Phase löschen'; del.setAttribute('aria-label','Phase '+(i+1)+' löschen');
+        del.onclick=()=>tEdit(l=>{ l.splice(i,1); }); row.appendChild(del); }
+      box.appendChild(row); });
+  }
+  function renderTimer(){ const now=Date.now(); const t=timer; const ph=t.phases[t.idx]; const multi=t.phases.length>1;
+    const rem=timerRemaining(t, now); const txt=timerFmt(rem, t.up);
+    const over = t.status==='phaseDone' || t.status==='done';
+    const warn = !t.up && !over && t.status!=='idle' && rem<=60000 && ph.ms>=120000;
+    const panel=$('timerPanel'); panel.classList.toggle('warn', warn); panel.classList.toggle('over', over);
+    $('timerClock').textContent=txt;
+    $('timerPhase').textContent = t.up ? 'Stoppuhr' : (multi ? 'Phase '+(t.idx+1)+' von '+t.phases.length+' · '+ph.name : ph.name);
+    $('timerBarFill').style.width = (t.up || !(ph.ms>0)) ? '0%' : Math.min(100, Math.max(0, (1-rem/ph.ms)*100)).toFixed(1)+'%';
+    $('timerNote').textContent = t.status==='phaseDone' ? 'Zeit um — weiter mit „'+t.phases[t.idx+1].name+'“'
+      : t.status==='done' ? (multi ? 'Alle Phasen sind um.' : 'Zeit um.')
+      : t.status==='paused' ? 'angehalten' : '';
+    $('btnTimerStart').textContent = t.status==='running' ? 'Pause' : t.status==='paused' ? 'Weiter' : t.status==='phaseDone' ? 'Nächste Phase' : t.status==='done' ? 'Neu starten' : 'Start';
+    $('btnTimerNext').hidden = t.up || over || t.idx>=t.phases.length-1;
+    $('btnTimerMinus').hidden = t.up || over;
+    $('btnTimerPlus').hidden = t.up;
+    Array.prototype.forEach.call($('timerSteps').children, (ch,i)=>{ ch.classList.toggle('cur', i===t.idx && t.status!=='done'); ch.classList.toggle('past', i<t.idx || t.status==='done'); });
+    const lock=tBusy();
+    if(lock!==_tLock){ _tLock=lock; $('timerPreset').disabled=lock; $('timerPreset').title = lock ? 'Erst zurücksetzen, dann die Methode wechseln' : '';
+      $('timerEditRows').querySelectorAll('input,button').forEach(el=>{ el.disabled=lock; });
+      $('btnTimerAddPhase').disabled=lock; $('btnTimerDefault').disabled=lock; $('timerLock').hidden=!lock; }
+    const fresh = t.status==='idle' && t.idx===0;
+    $('timerMini').textContent = fresh ? 'Timer' : txt;
+    const btn=$('btnTimer'); btn.classList.toggle('run', t.status==='running'); btn.classList.toggle('over', over);
+  }
+  function renderTimerSound(){ const b=$('btnTimerSound'); b.textContent = tcfg.sound ? '🔔 Ton an' : '🔕 Ton aus'; b.setAttribute('aria-pressed', tcfg.sound?'true':'false'); }
+  function initTimer(){ const sel=$('timerPreset'); sel.innerHTML='';
+    TIMER_PRESETS.forEach(p=>{ const o=document.createElement('option'); o.value=p.id; o.textContent=p.name; sel.appendChild(o); });
+    sel.value=tcfg.preset; $('timerWarn').checked=tcfg.warn; $('timerAuto').checked=tcfg.auto; renderTimerSound(); tBuild(); }
+  $('btnTimer').onclick=()=>{ if($('timerPanel').hidden) tOpen(); else tClose(); };
+  $('btnTimerClose').onclick=tClose;
+  $('btnTimerBig').onclick=()=>tSetBig(!_tBig);
+  $('btnTimerSound').onclick=()=>{ tcfg.sound=!tcfg.sound; saveTcfg(); renderTimerSound(); if(tcfg.sound) playSound('warn'); };
+  $('btnTimerTest').onclick=()=>playSound('phaseEnd', true);
+  $('timerPreset').onchange=()=>{ if(tBusy()){ $('timerPreset').value=tcfg.preset; return; } tcfg.preset=$('timerPreset').value; saveTcfg(); tBuild(); };
+  $('btnTimerStart').onclick=tToggle;
+  $('btnTimerNext').onclick=tSkip;
+  $('btnTimerMinus').onclick=()=>tAdjust(-60000);
+  $('btnTimerPlus').onclick=()=>tAdjust(60000);
+  $('btnTimerReset').onclick=tResetAll;
+  $('btnTimerAddPhase').onclick=()=>tEdit(l=>{ if(l.length<12) l.push({ name:'Phase '+(l.length+1), min:5, view:null }); });
+  $('btnTimerDefault').onclick=()=>{ if(tBusy()) return; delete tcfg.custom[tPreset().id]; saveTcfg(); tBuild(); };
+  $('timerWarn').onchange=()=>{ tcfg.warn=$('timerWarn').checked; saveTcfg(); };
+  $('timerAuto').onchange=()=>{ tcfg.auto=$('timerAuto').checked; saveTcfg(); };
+
+  // ---- Export / Import ----
+  function exportJSON(){ const blob=new Blob([JSON.stringify({classes:state.classes},null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='klassen-export.json'; a.click(); URL.revokeObjectURL(a.href); }
+  function importJSON(text){ try{ const data=JSON.parse(text); if(!data.classes||!Array.isArray(data.classes)) throw 0; data.classes.forEach(c=>{ c.students=(c.students||[]).map(s=>normStudent({...s, id:s.id||newId('stu')})); c.puzzle=normPuzzle(c.puzzle, c.students.map(s=>s.id)); c._pzInfeasible=null; }); _pzTopSig=null; state.pzSel=null; state.classes=data.classes; state.activeId=data.classes[0]?.id||null; state.present={}; state.round=null; state.current=null; savePersist(); renderAll(); }catch(e){ uiInfo('Import fehlgeschlagen — kein gültiges Klassen-JSON.'); } }
+
+  // ---- Rendering ----
+  function renderAll(){ renderClassSelect(); renderRoster(); renderAufrufer(); if(!$('view-gruppen').hidden) renderGruppen(); if(!$('view-puzzle').hidden) renderPuzzle(); renderState(); }
+  function renderClassSelect(){ const sel=$('classSelect'); sel.innerHTML=''; state.classes.forEach(c=>{ const o=document.createElement('option'); o.value=c.id; o.textContent=c.name+' ('+c.students.length+')'; sel.appendChild(o); }); if(state.activeId) sel.value=state.activeId; }
+  // Aufklapp-Checkliste für eine symmetrische Relation (nie mit / muss mit) — eine Zelle je Schüler.
+  function relCell(s, c, rel, label, prefix, toggleFn){
+    const td=document.createElement('td');
+    const det=document.createElement('details'); det.className='nm';
+    const sum=document.createElement('summary'); sum.textContent=label+' ('+s[rel].length+')'; det.appendChild(sum);
+    const list=document.createElement('div'); list.className='list';
+    c.students.filter(o=>o.id!==s.id).forEach(o=>{ const lab=document.createElement('label'); const cb=document.createElement('input'); cb.type='checkbox'; cb.checked=s[rel].includes(o.id); cb.onchange=()=>toggleFn(s.id,o.id); lab.appendChild(cb); lab.appendChild(document.createTextNode(o.name)); list.appendChild(lab); });
+    det.appendChild(list); td.appendChild(det);
+    if(s[rel].length){ const ch=document.createElement('div'); ch.className='chips'; ch.style.marginTop='4px'; s[rel].forEach(id=>{ const o=c.students.find(x=>x.id===id); if(o){ const cc=document.createElement('span'); cc.className='chip'; cc.textContent=prefix+o.name; ch.appendChild(cc);} }); td.appendChild(ch); }
+    return td;
+  }
+  function renderRoster(){ const c=activeClass(); const tb=$('rosterBody'); tb.innerHTML=''; $('rosterCount').textContent = c ? '· '+c.students.length : ''; if(!c) return; ensurePresent(c.id); const set=state.present[c.id];
+    c.students.forEach(s=>{
+      const tr=document.createElement('tr');
+      const tdN=document.createElement('td'); tdN.textContent=s.name; tr.appendChild(tdN);
+      if(SHOW_NIVEAU){ const tdV=document.createElement('td'); const nv=document.createElement('span'); nv.className='niv '+s.niveau; nv.textContent=s.niveau; nv.title='Klick: Stufe wechseln (grober Hinweis, keine Note)'; nv.onclick=()=>cycleNiveau(s.id); tdV.appendChild(nv); tr.appendChild(tdV); }
+      tr.appendChild(relCell(s, c, 'nieMit', 'nie mit', '⊘ ', toggleNieMit));
+      tr.appendChild(relCell(s, c, 'mussMit', 'muss mit', '↔ ', toggleMussMit));
+      const tdP=document.createElement('td'); const cb=document.createElement('input'); cb.type='checkbox'; cb.checked=set.has(s.id); cb.onchange=()=>togglePresent(s.id); tdP.appendChild(cb); tr.appendChild(tdP);
+      const tdD=document.createElement('td'); const del=document.createElement('button'); del.className='mini del'; del.textContent='✕'; del.title='löschen'; del.onclick=()=>deleteStudent(s.id); tdD.appendChild(del); tr.appendChild(tdD);
+      tb.appendChild(tr);
+    });
+  }
+  function renderAufrufer(){ const c=activeClass(); $('aufKlasse').textContent = c ? c.name : '— keine Klasse —'; const pres=presentIds(); $('aufPresent').textContent = c ? '· '+pres.length+' anwesend von '+c.students.length : '';
+    const nameEl=$('revealName'), metaEl=$('revealMeta');
+    if(state.current!=null){ const s=studentById(state.current); nameEl.className=''; nameEl.textContent=s?s.name:'?'; metaEl.textContent=''; /* Niveau NICHT in der Auswahl zeigen (nur Verwaltung) — Beamer-Sichtbarkeit */ }
+    else { nameEl.className='empty'; nameEl.textContent = pres.length? 'Noch niemand gezogen' : 'Niemand anwesend'; metaEl.textContent=''; }
+    const called = state.round && state.round.classId===state.activeId ? state.round.called : [];
+    $('aufRound').textContent = called.length ? ('Runde läuft — '+called.length+'/'+pres.length) : 'Neue Runde';
+    $('calledCount').textContent = '· '+called.length+'/'+pres.length;
+    const cl=$('calledList'); cl.innerHTML=''; called.forEach(id=>{ const s=studentById(id); if(!s) return; const sp=document.createElement('span'); sp.className='chip done'; sp.textContent='✓ '+s.name; cl.appendChild(sp); });
+  }
+  let _rollTimer=null;
+  function animateReveal(){ const el=$('revealName'); const pool=presentIds(); if(pool.length<2) return; clearInterval(_rollTimer); let n=0; el.classList.add('rolling');
+    _rollTimer=setInterval(()=>{ const s=studentById(pool[Math.floor(Math.random()*pool.length)]); if(s) el.textContent=s.name; if(++n>7){ clearInterval(_rollTimer); el.classList.remove('rolling'); const cur=studentById(state.current); if(cur) el.textContent=cur.name; } },55); }
+  function renderState(){ const c=activeClass(); const dump={ aktiveKlasse:c?c.name:null, schueler:c?c.students.map(s=>({name:s.name,niveau:SHOW_NIVEAU?s.niveau:undefined,nieMit:s.nieMit.map(id=>{const o=c.students.find(x=>x.id===id);return o?o.name:id;})})):[], anwesend:presentIds().map(id=>studentById(id)?.name), runde:state.round?{called:state.round.called.map(id=>studentById(id)?.name),poolRest:state.round.pool.length}:null, persistenz:storageOK?'localStorage OK':'IN-MEMORY (blockiert)' }; $('stateDump').textContent=JSON.stringify(dump,null,2); }
+  function reportSelfTests(){ const gs=runSelfTests(); const out=$('selftestOut'); out.innerHTML=''; let ok=true; gs.forEach(g=>{ const good=g.failures.length===0; ok=ok&&good; const d=document.createElement('div'); d.className='st-grp'; d.innerHTML='<b>'+g.name+'</b> — <span class="'+(good?'st-pass':'st-fail')+'">'+g.passed+'/'+g.total+'</span>'+(g.failures.length?('<br>✗ '+g.failures.join('<br>✗ ')):''); out.appendChild(d); }); const sum=document.createElement('div'); sum.innerHTML='<b class="'+(ok?'st-pass':'st-fail')+'">'+(ok?'ALLE GRÜN':'BEFUND')+'</b>'; out.insertBefore(sum,out.firstChild); $('selftestPanel').hidden=false; }
+
+  function showView(v){ document.querySelectorAll('#modeSeg [data-view]').forEach(b=>b.classList.toggle('active', b.dataset.view===v)); $('view-aufrufer').hidden = v!=='aufrufer'; $('view-gruppen').hidden = v!=='gruppen'; $('view-puzzle').hidden = v!=='puzzle'; if(v==='aufrufer') renderAufrufer(); if(v==='gruppen') renderGruppen(); if(v==='puzzle') renderPuzzle(); }
+  function openManage(){ $('manageOverlay').hidden=false; renderAll(); }
+  function closeManage(){ $('manageOverlay').hidden=true; }
+
+  // ---- In-Page-Dialog (ersetzt natives prompt/confirm/alert — im Pane/iframe blockiert) ----
+  let _modalResolve=null;
+  function uiDialog(msg, wantInput, def, showCancel){
+    return new Promise(res=>{ _modalResolve=res; $('modalMsg').textContent=msg; const inp=$('modalInput'); inp.hidden=!wantInput; if(wantInput) inp.value=def||''; $('modalCancel').hidden = showCancel===false; $('modal').hidden=false;
+      setTimeout(()=>{ if(wantInput){ inp.focus(); inp.select(); } else $('modalOk').focus(); },0); });
+  }
+  function _modalClose(ok){ const inp=$('modalInput'); $('modal').hidden=true; const r=_modalResolve; _modalResolve=null; if(!r) return; r(ok ? (inp.hidden? true : inp.value) : (inp.hidden? false : null)); }
+  const uiPrompt = (msg,def)=> uiDialog(msg,true,def,true);
+  const uiConfirm = msg => uiDialog(msg,false,null,true).then(v=>v===true);
+  const uiInfo = msg => uiDialog(msg,false,null,false);
+  $('modalOk').onclick=()=>_modalClose(true);
+  $('modalCancel').onclick=()=>_modalClose(false);
+  $('modal').onclick=e=>{ if(e.target===$('modal')) _modalClose(false); };
+  $('modalInput').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); _modalClose(true); } else if(e.key==='Escape'){ e.preventDefault(); _modalClose(false); } });
+
+  // ---- Verdrahtung ----
+  document.querySelectorAll('#modeSeg [data-view]').forEach(b=>b.onclick=()=>showView(b.dataset.view));
+  $('classSelect').onchange=e=>{ state.activeId=e.target.value; ensurePresent(state.activeId); state.round=null; state.current=null; state.grpSel=null; state.pzSel=null; savePersist(); renderAll(); };
+  $('btnNewClass').onclick=async ()=>{ const n=await uiPrompt('Name der Klasse?','7a'); if(n!==null) addClass(n.trim()||'Neue Klasse'); };
+  $('btnRenameClass').onclick=async ()=>{ const c=activeClass(); if(!c) return; const n=await uiPrompt('Neuer Name?',c.name); if(n!==null && n.trim()){ c.name=n.trim(); savePersist(); renderAll(); } };
+  $('btnDeleteClass').onclick=async ()=>{ const c=activeClass(); if(!c) return; if(await uiConfirm('Klasse „'+c.name+'“ löschen?')){ state.classes=state.classes.filter(x=>x.id!==c.id); state.activeId=state.classes[0]?.id||null; state.round=null; state.current=null; savePersist(); renderAll(); } };
+  $('btnBulkAdd').onclick=()=>{ const ta=$('bulkNames'); addStudentsBulk(ta.value); ta.value=''; };
+  $('btnAllPresent').onclick=allPresent;
+  $('btnDeleteAll').onclick=async ()=>{ if(await uiConfirm('Wirklich ALLE Klassen und Schülerdaten unwiderruflich löschen?')) deleteAll(); };
+  $('btnExport').onclick=exportJSON;
+  $('btnImport').onclick=()=>$('fileImport').click();
+  $('fileImport').onchange=e=>{ const f=e.target.files[0]; if(!f) return; const rd=new FileReader(); rd.onload=()=>importJSON(rd.result); rd.readAsText(f); };
+  $('btnDraw').onclick=drawNext;
+  $('btnSkip').onclick=skipCurrent;
+  $('btnResetRound').onclick=resetRound;
+  // ---- Gruppenmixer-Verdrahtung ----
+  function reMixOrRender(){ const c=activeClass(); if(c&&c.einteilung) doMix(c.einteilung.code); else renderGruppen(); }
+  document.querySelectorAll('#grpMode [data-mode]').forEach(b=>b.onclick=()=>{ const cfg=grpCfg(); if(!cfg) return; cfg.mode=b.dataset.mode; savePersist(); reMixOrRender(); });
+  document.querySelectorAll('#grpBy [data-by]').forEach(b=>b.onclick=()=>{ const cfg=grpCfg(); if(!cfg) return; cfg.useSize=(b.dataset.by==='size'); savePersist(); renderGruppen(); });
+  $('grpSizeVal').onchange=()=>{ const cfg=grpCfg(); if(!cfg) return; cfg.val=($('grpSizeVal').value.replace(/[^0-9]/g,''))||''; savePersist(); renderGruppen(); };
+  $('grpOnlyPresent').onchange=()=>{ const cfg=grpCfg(); if(!cfg) return; cfg.onlyPresent=$('grpOnlyPresent').checked; savePersist(); renderGruppen(); };
+  $('btnMix').onclick=()=>doMix(randomCode());
+  $('btnReroll').onclick=()=>doMix(randomCode());
+  $('btnGrpCall').onclick=doGrpCall;
+  $('btnGrpAllPresent').onclick=allPresent;
+  $('btnGrpNonePresent').onclick=nonePresent;
+  $('btnSeedApply').onclick=()=>{ const v=$('grpSeedIn').value.trim().toUpperCase(); if(v) doMix(v); };
+  $('grpSeedIn').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); const v=$('grpSeedIn').value.trim().toUpperCase(); if(v) doMix(v); } });
+  $('btnRoleAdd').onclick=()=>{ const cfg=grpCfg(); if(!cfg) return; const v=$('roleAdd').value.trim(); if(!v) return; cfg.roles.push({name:v, on:true}); $('roleAdd').value=''; const c=activeClass(); if(c&&c.einteilung) reassignRoles(c.einteilung); savePersist(); renderGruppen(); };
+  $('btnRoleAddTemp').onclick=()=>{ const v=$('roleAdd').value.trim(); if(!v) return; state.tempRoles.push({name:v, on:true}); $('roleAdd').value=''; const c=activeClass(); if(c&&c.einteilung) reassignRoles(c.einteilung); savePersist(); renderGruppen(); };
+  $('roleAdd').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); $('btnRoleAdd').click(); } });
+  $('btnRoleReset').onclick=()=>{ const cfg=grpCfg(); if(!cfg) return; cfg.roles=ROLE_SUGGEST.map(n=>({name:n, on:false})); const c=activeClass(); if(c&&c.einteilung) reassignRoles(c.einteilung); savePersist(); renderGruppen(); };
+  const openGrpSettings=()=>{ $('grpSettings').hidden=false; renderGruppen(); };
+  const closeGrpSettings=()=>{ $('grpSettings').hidden=true; };
+  $('btnGrpSettings').onclick=openGrpSettings;
+  $('btnGrpSettingsClose').onclick=closeGrpSettings;
+  $('grpSettings').onclick=e=>{ if(e.target===$('grpSettings')) closeGrpSettings(); };
+  $('btnManage').onclick=openManage;
+  $('btnManageClose').onclick=closeManage;
+  $('manageOverlay').onclick=e=>{ if(e.target===$('manageOverlay')) closeManage(); };
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ if(!$('manageOverlay').hidden){ closeManage(); return; } if(!$('grpSettings').hidden){ closeGrpSettings(); return; } if(!$('pzSettings').hidden){ closePzSettings(); return; } if(_tBig){ tSetBig(false); return; } } const ae=document.activeElement; const tag=(ae&&ae.tagName)||''; if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT') return; if(ae&&ae.closest&&ae.closest('#timerPanel')) return; if($('manageOverlay').hidden && !$('view-aufrufer').hidden && (e.key===' '||e.key==='Enter')){ e.preventDefault(); drawNext(); } });
+
+  // ---- Demo-Seed (erste Nutzung; löschbar) ----
+  function seedDemo(){ const c={id:newId('cls'), name:'Beispiel 7a', students:[]}; ['Anna','Ben','Clara','David','Emma','Finn','Greta','Hakan','Ida','Jonas','Kira','Leon'].forEach(n=>c.students.push(normStudent({id:newId('stu'), name:n}))); c.students[0].niveau='A'; c.students[3].niveau='C'; c.students[6].niveau='A'; state.classes=[c]; state.activeId=c.id; ensurePresent(c.id); }
+
+  // ---- Boot ----
+  const p=loadPersist();
+  if(p && Array.isArray(p.classes)){ state.classes=p.classes.map(c=>(c.students=(c.students||[]).map(normStudent), c._infeasible=null, c._pzInfeasible=null, c.puzzle=normPuzzle(c.puzzle, c.students.map(s=>s.id)), c)); state.activeId=p.activeId || (p.classes[0] && p.classes[0].id) || null; }
+  else { seedDemo(); }
+  if(!storageOK) $('storageWarn').hidden=false;
+  // Statische Niveau-Anzeige nach Flag (Rueckbau: SHOW_NIVEAU=true, s. Kommentar dort).
+  if(!SHOW_NIVEAU){
+    $('thNiveau').hidden=true;
+    $('ctlGrpMode').hidden=true;
+    $('hintRosterNiveau').hidden=true;
+    $('hintRosterPlain').hidden=false;
+    $('dsgvoNiveau').hidden=true;
+  }
+  initTimer();
+  renderAll();
+  showView('aufrufer');
+  if(location.search.includes('selftest')) reportSelfTests();
+  window.__state = state;
+}
+
+if (typeof location !== 'undefined' && typeof document !== 'undefined') initApp();
+</script>
+</body>
+</html>

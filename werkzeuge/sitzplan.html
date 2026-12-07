@@ -1,0 +1,1183 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sitzplan aus Wünschen</title>
+<style>
+:root{
+  /* LFSM-Tools-Design (Eingang 2026-07-20, Werte aus tokens/colors.css), Tonlage wie
+     klassenraum-tools.html: warmes Papier, Alexianer-Blau als Marke, Messing als Akzent,
+     Buehnen-Gruen fuer die Tafel. --ink und --muted gruenstichig wie dort (Ausnahmen
+     der Sonstiges-Linie in FARB_AUSNAHMEN, render-smoke). */
+  --paper:#f4f1ed; --paper-2:#efeae2; --card:#fffdf8; --line:#e2dbcd; --line-2:#cfc6b5;
+  --ink:#25302e; --muted:#5f6d67;
+  --blue:#0c7aac; --blue-deep:#0a6690; --blue-050:#eef6fa; --blue-100:#dbe9f2; --blue-200:#bfdcea;
+  --brand:var(--blue); --brand-text:#0a6690; --focus:var(--blue);
+  --brass:#b8863b; --brass-deep:#8a6220; --brass-deeper:#6f4e18; --brass-050:#faf4e8; --brass-100:#f3e6c9;
+  --bad:#b5152b; --bad-lt:#f7dfe2;
+  --radius:11px;
+  --serif:"Source Serif 4","Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,"Times New Roman",serif;
+  --font:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+h1{font-family:var(--serif);font-size:22px;font-weight:600;letter-spacing:-.01em;margin:0;color:var(--brand-text)}
+h2{font-family:var(--serif);font-size:17px;font-weight:600;margin:0 0 10px}
+h3{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin:18px 0 6px}
+p{margin:0 0 10px}
+a{color:var(--brand-text)}
+small{font-size:12.5px;color:var(--muted)}
+
+header{position:sticky;top:0;z-index:40;background:rgba(244,241,237,.92);backdrop-filter:saturate(1.4) blur(8px);border-bottom:1px solid var(--line);padding:12px 20px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+header .sub{font-size:13px;color:var(--muted)}
+header .grow{flex:1}
+
+button{font-family:inherit;font-size:14px;font-weight:500;padding:7px 14px;border-radius:var(--radius);border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;transition:border-color .15s,background .15s,color .15s}
+button:hover{border-color:var(--brand)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+button.primary{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+button.primary:hover{background:var(--blue-deep);border-color:var(--blue-deep)}
+button.ghost{border-style:dashed}
+button.mini{font-size:12px;padding:2px 8px;border-radius:8px}
+button[disabled]{opacity:.5;cursor:not-allowed}
+select,input[type=text],input[type=number],textarea{font-family:inherit;font-size:14px;padding:6px 9px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);max-width:100%}
+textarea{width:100%;min-height:120px;resize:vertical;line-height:1.45}
+label{font-size:13px}
+
+.wrap{display:grid;grid-template-columns:minmax(340px,400px) 1fr;gap:16px;padding:16px;align-items:start;max-width:1500px;margin:0 auto}
+@media (max-width:980px){.wrap{grid-template-columns:1fr}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;box-shadow:0 1px 2px rgba(37,48,46,.04)}
+.tabs{display:flex;gap:3px;margin-bottom:12px;background:var(--paper-2);border:1px solid var(--line);border-radius:13px;padding:3px}
+.tabs button{flex:1;border:0;border-radius:10px;padding:7px 6px;font-size:13.5px;font-weight:600;background:transparent;color:var(--muted)}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-selected=true]{background:var(--card);color:var(--brand-text);box-shadow:0 1px 3px rgba(37,48,46,.12)}
+.tabpage[hidden]{display:none}
+
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:left;font-weight:600;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;padding:5px 5px;border-bottom:1px solid var(--line)}
+td{padding:3px 5px;border-bottom:1px solid var(--paper-2);vertical-align:middle}
+tbody tr:hover{background:rgba(184,134,59,.055)}
+td select{width:100%;font-size:13px;padding:3px 4px}
+td input[type=text]{width:100%;font-size:13.5px;padding:3px 5px;border-color:transparent;background:transparent}
+td input[type=text]:hover{border-color:var(--line);background:var(--card)}
+.row-flex{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:3px 5px 3px 10px;border-radius:999px;background:var(--bad-lt);border:1px solid var(--line-2)}
+.chip.fix{background:var(--blue-100);border-color:var(--blue-200)}
+.chip button{border:0;background:transparent;padding:0 3px;font-size:15px;line-height:1;color:var(--muted)}
+.chip button:hover{color:var(--bad)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.field{display:flex;flex-direction:column;gap:3px;font-size:13px}
+.note{background:var(--blue-050);border-left:3px solid var(--brand);border-radius:0 10px 10px 0;padding:8px 11px;font-size:13px;margin:10px 0}
+.warnbox{background:var(--bad-lt);border-left:3px solid var(--bad);border-radius:0 10px 10px 0;padding:8px 11px;font-size:13px;margin:10px 0}
+.hidden{display:none!important}
+body.plainview #statsBox,body.plainview .legend,body.plainview #pairList,body.plainview #statusBox{display:none}
+
+.stats{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 12px}
+.stat{border:1px solid var(--line);border-radius:12px;padding:7px 12px;min-width:96px;background:var(--paper)}
+.stat b{display:block;font-family:var(--serif);font-size:21px;font-weight:600;line-height:1.15;color:var(--brand-text)}
+.stat span{font-size:11.5px;color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12.5px;color:var(--muted);margin:10px 0 0}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;vertical-align:-1px;border:1px solid var(--line-2)}
+#planBox{overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:6px}
+svg{display:block;max-width:100%;height:auto}
+.seat{cursor:grab}
+#planBox.dragging .seat{cursor:grabbing}
+.seat:focus{outline:none}
+.seat:focus-visible rect{stroke:var(--brass);stroke-width:2.4}
+.seat text{pointer-events:none}
+.pairlist{column-count:2;column-gap:22px;font-size:13.5px;margin-top:10px}
+@media (max-width:640px){.pairlist{column-count:1}}
+.pairlist div{break-inside:avoid;padding:2px 0;border-bottom:1px dotted var(--line)}
+.badge{font-size:11px;padding:1px 6px;border-radius:999px;background:var(--paper-2);color:var(--muted);margin-left:4px}
+.badge.mut{background:var(--blue-100);color:var(--brand-text)}
+.badge.one{background:var(--brass-100);color:var(--brass-deeper)}
+.badge.vio{background:var(--bad-lt);color:var(--bad)}
+
+@media print{
+  header,.tabs,#sidebar,.noprint{display:none!important}
+  .wrap{display:block;padding:0}
+  .panel{border:0;padding:0;box-shadow:none;background:#fff}
+  body{background:#fff;font-size:11pt}
+  #planBox{border:0;overflow:visible;background:#fff}
+  /* Plan zuerst und am Stueck: Titel und SVG passen auf die erste Seite (A4 quer,
+     186 mm nutzbare Hoehe), Statistik, Hinweise und Paare folgen danach. */
+  #plan{display:flex;flex-direction:column}
+  #planTitle{order:1;margin:0 0 4mm}
+  #planBox{order:2;padding:0;break-inside:avoid}
+  #planBox svg{width:100%;height:auto;max-height:168mm}
+  #statusBox{order:3}
+  #statsBox{order:4;margin-top:4mm}
+  #pairList{order:5}
+  .pairlist{column-count:2}
+  body.plainview #planBox rect.seatrect{fill:#fff!important;stroke:#a89d8c!important}
+  body.plainview #planBox text{fill:#000!important}
+  @page{size:A4 landscape;margin:12mm}
+}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Sitzplan aus Wünschen</h1>
+    <div class="sub">Jede/r nennt zwei Wünsche, sitzt aber nur neben einer Person.</div>
+  </div>
+  <div class="grow"></div>
+  <button id="btnDemo">Beispielklasse</button>
+  <button id="btnSave">Speichern</button>
+  <button id="btnLoad">Laden</button>
+  <button id="btnPrint">Drucken</button>
+  <input type="file" id="fileIn" accept=".json" class="hidden">
+</header>
+
+<div class="wrap">
+  <div id="sidebar">
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tab-1" aria-selected="true" data-tab="1">Klasse &amp; Wünsche</button>
+      <button role="tab" id="tab-2" aria-selected="false" data-tab="2">Vetos &amp; Regeln</button>
+    </div>
+
+    <div class="panel tabpage" id="page-1">
+      <h2>Namensliste</h2>
+      <p><small>Ein Name pro Zeile. Die Wünsche werden danach unten in der Tabelle angeklickt. Bereits vergebene Wünsche bleiben beim erneuten Übernehmen erhalten.</small></p>
+      <textarea id="namesIn" placeholder="Ada&#10;Bo&#10;Cleo&#10;…"></textarea>
+      <div class="row-flex">
+        <button class="primary" id="btnParse">Namen übernehmen</button>
+        <button id="btnAddOne">Eine Zeile hinzufügen</button>
+        <span id="countInfo"><small></small></span>
+      </div>
+      <p class="note"><small><b>Daten bleiben auf diesem Gerät.</b> Das Werkzeug speichert nichts im Browser und sendet nichts ins Netz. „Speichern“ legt die Datei <code>sitzplan.json</code> mit Namen, Wünschen und Vetos auf diesem Gerät ab. Sie gehört nicht in geteilte Ordner; nach dem Schuljahr löschen.</small></p>
+      <h3>Wünsche</h3>
+      <div style="max-height:52vh;overflow:auto">
+        <table id="tblStudents">
+          <thead><tr><th style="width:30%">Name</th><th>Wunsch 1</th><th>Wunsch 2</th><th title="Sitzt allein, wird nicht verpaart">Einzel</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel tabpage" id="page-2" hidden>
+      <h2>Vetos</h2>
+      <p><small>Diese beiden sitzen nicht nebeneinander.</small></p>
+      <div class="row-flex">
+        <select id="vetoA"></select><select id="vetoB"></select>
+        <button id="btnVeto">Veto setzen</button>
+      </div>
+      <div class="chips" id="vetoList"></div>
+
+      <h2 style="margin-top:20px">Festlegungen</h2>
+      <p><small>Dieses Paar wird gesetzt, unabhängig von den Wünschen.</small></p>
+      <div class="row-flex">
+        <select id="fixA"></select><select id="fixB"></select>
+        <button id="btnFix">Paar festlegen</button>
+      </div>
+      <div class="chips" id="fixList"></div>
+
+      <h2 style="margin-top:20px">Gewichtung</h2>
+      <div class="grid2">
+        <label class="field">Erstwunsch<input type="number" id="wW1" value="3" min="0" max="20" step="1"></label>
+        <label class="field">Zweitwunsch<input type="number" id="wW2" value="2" min="0" max="20" step="1"></label>
+        <label class="field">Bonus, wenn gegenseitig<input type="number" id="wMut" value="4" min="0" max="20" step="1"></label>
+        <label class="field">Rechenläufe<input type="number" id="wRuns" value="120" min="10" max="1200" step="10"></label>
+      </div>
+      <label class="field" style="margin-top:8px">Variante (andere Zahl = anderer gleichwertiger Plan)
+        <input type="number" id="wSeed" value="1" min="1" max="9999" step="1" style="width:90px">
+      </label>
+      <div class="note">Ein Bonus für Gegenseitigkeit sorgt dafür, dass beidseitige Wünsche Vorrang vor zwei halben haben. Bei 0 zählt nur die Summe der Einzelwünsche.</div>
+    </div>
+  </div>
+
+  <div class="panel" id="plan">
+    <div class="row-flex noprint">
+      <button class="primary" id="btnOpt">Sitzplan berechnen</button>
+      <label class="field">Sitzordnung
+        <select id="layoutSel">
+          <option value="reihen">Frontalreihen</option>
+          <option value="hufeisen">Hufeisen (U-Form)</option>
+          <option value="doppelu">Doppel-U</option>
+          <option value="inseln4">Gruppentische, 4er-Inseln</option>
+          <option value="inseln6">Gruppentische, 6er-Inseln</option>
+          <option value="mittelblock">Viererreihen mittig, Randreihen längs</option>
+          <option value="fischgraete">Fischgräte (Chevron)</option>
+          <option value="kreis">Kreis</option>
+          <option value="klausur">Klausur (Einzeltische)</option>
+        </select>
+      </label>
+      <label class="field" id="colsField">Tische pro Reihe
+        <input type="number" id="colsIn" value="3" min="1" max="6" style="width:70px">
+      </label>
+      <label class="field">Ansicht
+        <select id="viewSel">
+          <option value="color">farbig, mit Auswertung</option>
+          <option value="plain">neutral, nur Sitze</option>
+        </select>
+      </label>
+      <label class="field">Reservetische
+        <input type="number" id="reserveIn" value="0" min="0" max="12" style="width:70px">
+      </label>
+      <label class="field">Tauschen
+        <select id="modeSel">
+          <option value="seat">Personen</option>
+          <option value="desk">ganze Tische</option>
+        </select>
+      </label>
+      <label class="field" style="align-self:end"><input type="checkbox" id="chkLines" checked> Wunschlinien bei Auswahl</label>
+    </div>
+
+    <div id="statusBox"></div>
+    <div class="stats" id="statsBox"></div>
+    <h2 id="planTitle" style="display:none"></h2>
+    <div id="planBox"></div>
+    <div class="legend noprint">
+      <span><i style="background:#0c7aac"></i>Wunsch gegenseitig erfüllt</span>
+      <span><i style="background:#f3e6c9"></i>Wunsch einseitig erfüllt</span>
+      <span><i style="background:#fffdf8"></i>kein Wunsch erfüllt</span>
+      <span><i style="background:#f7dfe2"></i>Veto verletzt</span>
+      <span>Ziehen tauscht, ebenso ein Klick auf zwei Ziele. Im Modus „ganze Tische“ wandert die komplette Tischbelegung mit. Mit Tabulator und Eingabetaste geht es auch ohne Maus. Leere Tischpositionen im Muster sind gültige Ziele.</span>
+    </div>
+    <div class="pairlist" id="pairList"></div>
+  </div>
+</div>
+
+<script id="core">
+/* ===== Kern: reine Logik, ohne DOM ===== */
+var CORE = (function(){
+  var VETO_PEN = 1e6;
+
+  function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};}
+  function shuffle(arr,rnd){for(var i=arr.length-1;i>0;i--){var j=Math.floor(rnd()*(i+1));var t=arr[i];arr[i]=arr[j];arr[j]=t;}return arr;}
+
+  /* Bewertungsmatrix: S[i][j] = Wert, wenn i und j nebeneinander sitzen */
+  function buildScoreMatrix(students,weights,vetos){
+    var n=students.length,i,j;
+    var idx={}; for(i=0;i<n;i++) idx[students[i].id]=i;
+    var S=[],F=[];
+    for(i=0;i<n;i++){S.push(new Float64Array(n));F.push(new Uint8Array(n));}
+    function wishIdx(s,key){var v=s[key]; if(v==null||!(v in idx)) return -1; var k=idx[v]; return k;}
+    for(i=0;i<n;i++){
+      var a=wishIdx(students[i],'w1'), b=wishIdx(students[i],'w2');
+      if(a>=0&&a!==i){S[i][a]+=weights.w1;S[a][i]+=weights.w1;}
+      if(b>=0&&b!==i&&b!==a){S[i][b]+=weights.w2;S[b][i]+=weights.w2;}
+    }
+    function wants(i,j){var s=students[i];return (s.w1!=null&&idx[s.w1]===j)||(s.w2!=null&&idx[s.w2]===j);}
+    for(i=0;i<n;i++)for(j=i+1;j<n;j++){
+      if(wants(i,j)&&wants(j,i)){S[i][j]+=weights.mutual;S[j][i]+=weights.mutual;}
+    }
+    for(var v=0;v<vetos.length;v++){
+      var p=vetos[v]; if(!(p[0] in idx)||!(p[1] in idx)) continue;
+      var x=idx[p[0]],y=idx[p[1]]; if(x===y) continue;
+      F[x][y]=1;F[y][x]=1;S[x][y]-=VETO_PEN;S[y][x]-=VETO_PEN;
+    }
+    return {S:S,F:F,idx:idx};
+  }
+
+  function pairScoreFn(S){return function(a,b){return (a<0||b<0)?0:S[a][b];};}
+
+  function hillClimb(cur,ps){
+    var improved=true,total=0,i;
+    for(i=0;i<cur.length;i++) total+=ps(cur[i][0],cur[i][1]);
+    while(improved){
+      improved=false;
+      for(i=0;i<cur.length;i++)for(var j=i+1;j<cur.length;j++){
+        var a=cur[i][0],b=cur[i][1],c=cur[j][0],d=cur[j][1];
+        var base=ps(a,b)+ps(c,d), o1=ps(a,c)+ps(b,d), o2=ps(a,d)+ps(b,c);
+        if(o1>base+1e-9&&o1>=o2){cur[i]=[a,c];cur[j]=[b,d];total+=o1-base;improved=true;}
+        else if(o2>base+1e-9){cur[i]=[a,d];cur[j]=[b,c];total+=o2-base;improved=true;}
+      }
+    }
+    return total;
+  }
+  function kick(cur,ps,rnd){
+    if(cur.length<2) return 0;
+    var i=Math.floor(rnd()*cur.length),j=Math.floor(rnd()*cur.length);
+    if(i===j) j=(j+1)%cur.length;
+    var a=cur[i][0],b=cur[i][1],c=cur[j][0],d=cur[j][1];
+    var base=ps(a,b)+ps(c,d);
+    if(rnd()<0.5){cur[i]=[a,c];cur[j]=[b,d];} else {cur[i]=[a,d];cur[j]=[b,c];}
+    return ps(cur[i][0],cur[i][1])+ps(cur[j][0],cur[j][1])-base;
+  }
+
+  /* Heuristische Paarbildung: Mehrfachstart + lokale Suche. */
+  function optimizePairs(o){
+    var S=o.S, ps=pairScoreFn(S), rnd=mulberry32(o.seed||1);
+    var runs=o.restarts||120, kicks=o.kicks==null?40:o.kicks;
+    var pool=o.participants.slice();
+    if(pool.length%2) pool.push(-1);
+    if(pool.length===0) return {pairs:[],score:0,hits:0,runs:runs};
+    var best=null,bestScore=-Infinity,hits=0,r,k;
+    for(r=0;r<runs;r++){
+      shuffle(pool,rnd);
+      var cur=[]; for(var i=0;i<pool.length;i+=2) cur.push([pool[i],pool[i+1]]);
+      var sc=hillClimb(cur,ps);
+      var lb=cur.map(function(p){return p.slice();}), lbs=sc;
+      for(k=0;k<kicks;k++){
+        sc+=kick(cur,ps,rnd);
+        sc=hillClimb(cur,ps);
+        if(sc>lbs+1e-9){lbs=sc;lb=cur.map(function(p){return p.slice();});}
+        else {cur=lb.map(function(p){return p.slice();});sc=lbs;}
+      }
+      if(lbs>bestScore+1e-9){bestScore=lbs;best=lb;hits=1;}
+      else if(Math.abs(lbs-bestScore)<1e-9) hits++;
+    }
+    return {pairs:best,score:bestScore,hits:hits,runs:runs};
+  }
+
+  /* Plan aus Namensliste: feste Paare zuerst, Einzel bleiben allein,
+     der Rest wird optimiert; eine ueberzaehlige Person wird Einzelplatz. */
+  function planPairs(st,weights,vetos,fixed,o){
+    o=o||{};
+    var M=buildScoreMatrix(st,weights,vetos), idx=M.idx;
+    var locked={}, forced=[];
+    (fixed||[]).forEach(function(p){
+      if(!(p[0] in idx)||!(p[1] in idx)) return;
+      var a=idx[p[0]],b=idx[p[1]];
+      if(locked[a]||locked[b]) return;
+      locked[a]=1;locked[b]=1;forced.push([a,b]);
+    });
+    var singles=[],part=[];
+    st.forEach(function(s,i){
+      if(locked[i]) return;
+      if(s.alone) singles.push(i); else part.push(i);
+    });
+    var res=optimizePairs({S:M.S,participants:part,restarts:o.runs,kicks:40,seed:o.seed});
+    var pairs=forced.concat((res.pairs||[]).map(function(p){return p.slice();}));
+    var open=[];
+    pairs=pairs.filter(function(p){
+      if(p[0]<0&&p[1]<0) return false;
+      if(p[0]<0){open.push(p[1]);return false;}
+      if(p[1]<0){open.push(p[0]);return false;}
+      return true;
+    });
+    singles=singles.concat(open);
+    // Paare mit gutem Ergebnis zuerst platzieren
+    pairs.sort(function(a,b){return M.S[b[0]][b[1]]-M.S[a[0]][a[1]];});
+    // Belegungseinheiten: ein Paar oder eine Person allein an einem regulaeren Tisch
+    var units=pairs.map(function(p){return [p[0],p[1]];})
+                   .concat(singles.map(function(x){return [x,null];}));
+    return {matrix:M,pairs:pairs,singles:singles,units:units,
+            optInfo:{hits:res.hits,runs:res.runs,score:res.score}};
+  }
+
+  /* Auswertung anhand der tatsächlichen Sitznachbarschaft */
+  function evaluate(students,mate,S,F,weights){
+    var n=students.length, idx={},i;
+    for(i=0;i<n;i++) idx[students[i].id]=i;
+    var res={perStudent:[],mutual:0,oneSided:0,wishedOnly:0,none:0,alone:0,violations:[],score:0,fulfilled:0,wishesTotal:0};
+    for(i=0;i<n;i++){
+      var m=mate[i];
+      var s=students[i], has=[];
+      if(s.w1!=null&&s.w1 in idx) {res.wishesTotal++; has.push(idx[s.w1]);}
+      if(s.w2!=null&&s.w2 in idx&&idx[s.w2]!==has[0]) {res.wishesTotal++; has.push(idx[s.w2]);}
+      var status='none';
+      if(m==null||m<0){status='alone';res.alone++;}
+      else{
+        var wantsMe=false, sm=students[m];
+        if(sm.w1!=null&&sm.w1 in idx&&idx[sm.w1]===i) wantsMe=true;
+        if(sm.w2!=null&&sm.w2 in idx&&idx[sm.w2]===i) wantsMe=true;
+        var iWant = has.indexOf(m)>=0;
+        if(iWant&&wantsMe){status='mutual';res.mutual++;res.fulfilled++;}
+        else if(iWant){status='one-mine';res.oneSided++;res.fulfilled++;}
+        else if(wantsMe){status='one-theirs';res.wishedOnly++;}
+        else {status='none';res.none++;}
+      }
+      res.perStudent.push({i:i,mate:(m==null?-1:m),status:status});
+    }
+    for(i=0;i<n;i++){var m=mate[i];if(m!=null&&m>i&&F[i][m]) res.violations.push([i,m]);}
+    var seen={};
+    for(i=0;i<n;i++){var m=mate[i];if(m!=null&&m>=0&&!seen[i+'_'+m]&&!seen[m+'_'+i]){seen[i+'_'+m]=1;res.score+=S[i][m];}}
+    return res;
+  }
+
+  /* ===== Geometrie der Sitzordnungen ===== */
+  var SW=78,SH=48,GAP=22;             // Sitzbreite, Sitzhöhe, Grundabstand
+  var DW=2*SW, DH=SH;                 // Doppeltisch waagerecht
+  function deskH(x,y){return {x:x,y:y,w:DW,h:DH,rot:0,slots:[{cx:x+SW/2,cy:y+SH/2},{cx:x+SW*1.5,cy:y+SH/2}]};}
+  function deskV(x,y){return {x:x,y:y,w:SH,h:DW,rot:0,slots:[{cx:x+SH/2,cy:y+SW/2},{cx:x+SH/2,cy:y+SW*1.5}]};}
+  function deskS(x,y){return {x:x,y:y,w:SW,h:SH,rot:0,slots:[{cx:x+SW/2,cy:y+SH/2}]};}
+  function rot(p,cx,cy,deg){var a=deg*Math.PI/180,dx=p.cx-cx,dy=p.cy-cy;return {cx:cx+dx*Math.cos(a)-dy*Math.sin(a),cy:cy+dx*Math.sin(a)+dy*Math.cos(a)};}
+  function rotateDesk(d,deg){
+    var cx=d.x+d.w/2, cy=d.y+d.h/2;
+    d.rot=deg; d.rcx=cx; d.rcy=cy;
+    d.slots=d.slots.map(function(s){return rot(s,cx,cy,deg);});
+    return d;
+  }
+  function shift(desks,dx,dy){
+    desks.forEach(function(d){d.x+=dx;d.y+=dy;if(d.rcx!=null){d.rcx+=dx;d.rcy+=dy;}d.slots.forEach(function(s){s.cx+=dx;s.cy+=dy;});});
+    return desks;
+  }
+  function bbox(desks){
+    var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+    desks.forEach(function(d){
+      var pts=[[d.x,d.y],[d.x+d.w,d.y],[d.x,d.y+d.h],[d.x+d.w,d.y+d.h]];
+      if(d.rot){pts=pts.map(function(p){var r=rot({cx:p[0],cy:p[1]},d.rcx,d.rcy,d.rot);return [r.cx,r.cy];});}
+      pts.forEach(function(p){x0=Math.min(x0,p[0]);y0=Math.min(y0,p[1]);x1=Math.max(x1,p[0]);y1=Math.max(y1,p[1]);});
+    });
+    return {x0:x0,y0:y0,x1:x1,y1:y1,w:x1-x0,h:y1-y0};
+  }
+
+  function uRing(n,gap){
+    // n Doppeltische als U, offen nach oben (zur Tafel)
+    var desks=[];
+    if(n<=0) return desks;
+    var bottom=Math.max(1,Math.min(n,Math.round((n+2)/3)));
+    var rest=n-bottom, left=Math.ceil(rest/2), right=rest-left;
+    var sideH=Math.max(left,right)*(DW+gap)-gap;
+    var bw=bottom*(DW+gap)-gap;
+    var totalW=bw+2*(SH+gap);
+    var i;
+    for(i=0;i<left;i++) desks.push(deskV(0,i*(DW+gap)));
+    for(i=0;i<bottom;i++) desks.push(deskH(SH+gap+i*(DW+gap), Math.max(0,sideH)+gap));
+    for(i=0;i<right;i++) desks.push(deskV(totalW-SH,(right-1-i)*(DW+gap)));
+    return desks;
+  }
+
+  function buildLayout(kind,nPair,nSingle,opts){
+    opts=opts||{};
+    var desks=[],i,g=GAP,pad=28;
+    var cols=Math.max(1,Math.min(6,opts.cols||3));
+    if(kind==='reihen'){
+      var rows=Math.ceil(nPair/cols);
+      for(i=0;i<nPair;i++){var r=Math.floor(i/cols),c=i%cols;desks.push(deskH(c*(DW+2.2*g),r*(DH+2.0*g)));}
+      for(i=0;i<nSingle;i++) desks.push(deskS(i*(SW+2.2*g),rows*(DH+2.0*g)));
+    } else if(kind==='hufeisen'){
+      desks=uRing(nPair,g);
+      var bb0=bbox(desks);
+      for(i=0;i<nSingle;i++) desks.push(deskS(bb0.x0+bb0.w/2-((nSingle*(SW+g)-g)/2)+i*(SW+g), bb0.y0+bb0.h*0.42));
+    } else if(kind==='doppelu'){
+      var outerN=Math.max(1,Math.ceil(nPair*0.6)), innerN=nPair-outerN;
+      // Das innere U steht zwischen den Schenkeln ueber der Grundreihe des aeusseren;
+      // passt es nicht hinein, wandert ein Tisch nach aussen.
+      var base=function(ds){return bbox(ds.filter(function(d){return d.w===DW;}));};
+      while(innerN>0&&bbox(uRing(innerN,g)).w>base(uRing(outerN,g)).w){outerN++;innerN--;}
+      desks=uRing(outerN,g);
+      if(innerN>0){
+        var inner=uRing(innerN,g), bo=bbox(desks), ba=base(desks), bi=bbox(inner);
+        shift(inner, ba.x0+(ba.w-bi.w)/2 - bi.x0, bo.y0+bo.h-bi.h-(DH+1.6*g) - bi.y0);
+        desks=desks.concat(inner);
+      }
+      var bb1=bbox(desks);
+      for(i=0;i<nSingle;i++) desks.push(deskS(bb1.x0+bb1.w/2-((nSingle*(SW+g)-g)/2)+i*(SW+g), bb1.y0+bb1.h*0.28));
+    } else if(kind==='inseln4'||kind==='inseln6'){
+      var six=kind==='inseln6';
+      var per=six?3:2;
+      var groups=Math.ceil(nPair/per);
+      var gw=six?(DW+SH+g):DW, gh=2*DH+1.4*g;
+      var gcols=Math.max(1,Math.min(4,opts.cols||(six?2:3)));
+      var placed=0;
+      for(var gi=0;gi<groups;gi++){
+        var gr=Math.floor(gi/gcols),gc=gi%gcols;
+        var ox=gc*(gw+3.0*g), oy=gr*(gh+3.0*g);
+        if(placed<nPair){desks.push(deskH(ox,oy));placed++;}
+        if(placed<nPair){desks.push(deskH(ox,oy+DH+1.4*g));placed++;}
+        if(six&&placed<nPair){desks.push(deskV(ox+DW+g,oy-(DW-gh)/2));placed++;}
+      }
+      var bb2=bbox(desks);
+      for(i=0;i<nSingle;i++) desks.push(deskS(bb2.x0+i*(SW+g), bb2.y1+2.2*g));
+    } else if(kind==='fischgraete'){
+      var half=Math.ceil(nPair/2), ang=16;
+      var block=[];
+      for(i=0;i<half;i++) block.push(deskH(0,i*(DH+2.0*g)));
+      block.forEach(function(d){rotateDesk(d,ang);});
+      var right=[];
+      for(i=0;i<nPair-half;i++) right.push(deskH(0,i*(DH+2.0*g)));
+      right.forEach(function(d){rotateDesk(d,-ang);});
+      var bl=bbox(block);
+      shift(right, bl.x1-bbox(right).x0+3.2*g, bl.y0-bbox(right).y0);
+      desks=block.concat(right);
+      var bb3=bbox(desks);
+      for(i=0;i<nSingle;i++) desks.push(deskS(bb3.x0+bb3.w/2-((nSingle*(SW+g)-g)/2)+i*(SW+g), bb3.y1+2.2*g));
+    } else if(kind==='kreis'){
+      var total=nPair+nSingle;
+      var R=Math.max(230, total*(DW+g)/(2*Math.PI));
+      for(i=0;i<total;i++){
+        var frac=(i+0.5)/total, a=-90+frac*360;
+        var isPair=i<nPair;
+        var wdt=isPair?DW:SW;
+        var px=R*Math.cos(a*Math.PI/180), py=R*Math.sin(a*Math.PI/180);
+        var d=isPair?deskH(px-wdt/2,py-DH/2):deskS(px-wdt/2,py-DH/2);
+        rotateDesk(d,a+90);
+        desks.push(d);
+      }
+    } else if(kind==='mittelblock'){
+      // Mitte: Reihen aus zwei Doppeltischen (vier Plaetze) zur Tafel.
+      // Rand: je Reihe ein laengs gestellter Doppeltisch links und rechts.
+      var gi=0.6*g, aisle=1.9*g;
+      var rows=Math.ceil(nPair/4);
+      var pitch=DW+0.6*g;                 // Reihenabstand, damit die Randtische je Reihe passen
+      var centerW=2*DW+gi, x0=SH+aisle, xr=x0+centerW+aisle;
+      var cy0=(DW-DH)/2;                  // Mitteltische in der Reihe zentrieren
+      var left=nPair;
+      for(i=0;i<rows&&left>0;i++){
+        desks.push(deskH(x0, i*pitch+cy0)); left--;
+        if(left>0){desks.push(deskH(x0+DW+gi, i*pitch+cy0)); left--;}
+      }
+      for(i=0;i<rows&&left>0;i++){
+        desks.push(deskV(0, i*pitch)); left--;
+        if(left>0){desks.push(deskV(xr, i*pitch)); left--;}
+      }
+      var bbM=bbox(desks);
+      for(i=0;i<nSingle;i++) desks.push(deskS(bbM.x0+bbM.w/2-((nSingle*(SW+g)-g)/2)+i*(SW+g), bbM.y1+2.2*g));
+    } else if(kind==='klausur'){
+      var tot=nPair*2+nSingle, kc=Math.max(1,Math.min(8,opts.cols?opts.cols*2:6));
+      for(i=0;i<tot;i++){var kr=Math.floor(i/kc),kk=i%kc;desks.push(deskS(kk*(SW+2.6*g),kr*(SH+2.4*g)));}
+    }
+    var bb=bbox(desks);
+    shift(desks,-bb.x0+pad,-bb.y0+pad+72);
+    var W=bb.w+2*pad, H=bb.h+2*pad+72;
+    var boardW=Math.min(Math.max(240,bb.w*0.42),480);
+    var board={x:(W-boardW)/2,y:24,w:boardW,h:16};
+    return {w:W,h:H,desks:desks,board:board};
+  }
+
+  /* Tischzahl, die das Muster vollstaendig macht, damit auch unbelegte
+     Positionen als Ziel zum Verschieben existieren. */
+  function patternCapacity(kind,n,cols){
+    n=Math.max(0,n); cols=Math.max(1,Math.min(6,cols||3));
+    if(kind==='mittelblock') return 4*Math.ceil(n/4);
+    if(kind==='reihen') return cols*Math.ceil(n/cols);
+    if(kind==='inseln4') return 2*Math.ceil(n/2);
+    if(kind==='inseln6') return 3*Math.ceil(n/3);
+    return n;
+  }
+
+  return {mulberry32:mulberry32,shuffle:shuffle,buildScoreMatrix:buildScoreMatrix,patternCapacity:patternCapacity,
+          optimizePairs:optimizePairs,planPairs:planPairs,evaluate:evaluate,buildLayout:buildLayout,
+          pairScoreFn:pairScoreFn,VETO_PEN:VETO_PEN,geo:{SW:SW,SH:SH,DW:DW,DH:DH}};
+})();
+
+/* ===== Selbsttests: Kerninvarianten, DOM-frei (runSelfTests()-Vertrag,
+   Runner tools/sonstiges-tests/run.cjs; im Browser mit ?selftest) ===== */
+function runSelfTests(){
+  var groups=[];
+  function grp(name,fn){
+    var failures=[],total=0;
+    function t(d,c){total++;if(!c)failures.push(d);}
+    try{fn(t);}catch(e){failures.push('Ausnahme: '+(e&&e.message||e));if(total===0)total=1;}
+    groups.push({name:name,passed:total-failures.length,total:total,failures:failures});
+  }
+  var W={w1:3,w2:2,mutual:4};
+  var KINDS=['reihen','hufeisen','doppelu','inseln4','inseln6','fischgraete','kreis','mittelblock'];
+  function klasse(n,rnd){
+    var st=[],i;
+    for(i=0;i<n;i++) st.push({id:'s'+i,name:'N'+i,w1:null,w2:null,alone:false});
+    for(i=0;i<n;i++){
+      if(rnd()<0.8) st[i].w1='s'+Math.floor(rnd()*n);
+      if(rnd()<0.6) st[i].w2='s'+Math.floor(rnd()*n);
+    }
+    return st;
+  }
+  function zufallsVetos(n,k,rnd){var v=[];for(var i=0;i<k;i++) v.push(['s'+Math.floor(rnd()*n),'s'+Math.floor(rnd()*n)]);return v;}
+  function matchings(arr){
+    if(!arr.length) return [[]];
+    var a=arr[0],rest=arr.slice(1),out=[];
+    for(var i=0;i<rest.length;i++){
+      var r2=rest.slice(0,i).concat(rest.slice(i+1));
+      matchings(r2).forEach(function(mm){out.push([[a,rest[i]]].concat(mm));});
+    }
+    return out;
+  }
+  function mateOf(n,pairs){var m=[],i;for(i=0;i<n;i++) m.push(-1);pairs.forEach(function(p){m[p[0]]=p[1];m[p[1]]=p[0];});return m;}
+  function hatPaar(pairs,a,b){return pairs.some(function(p){return (p[0]===a&&p[1]===b)||(p[0]===b&&p[1]===a);});}
+
+  grp('Optimum bei kleinen Klassen (Vollaufzählung)',function(t){
+    for(var seed=1;seed<=60;seed++){
+      var rnd=CORE.mulberry32(seed*7919), n=4+Math.floor(rnd()*6);
+      var st=klasse(n,rnd), M=CORE.buildScoreMatrix(st,W,zufallsVetos(n,Math.floor(rnd()*4),rnd));
+      var ps=CORE.pairScoreFn(M.S), part=[],i;
+      for(i=0;i<n;i++) part.push(i);
+      var pool=part.slice(); if(pool.length%2) pool.push(-1);
+      var best=-Infinity;
+      matchings(pool).forEach(function(mm){var s=0;mm.forEach(function(p){s+=ps(p[0],p[1]);});if(s>best)best=s;});
+      var r=CORE.optimizePairs({S:M.S,participants:part,restarts:120,kicks:40,seed:seed});
+      t('Seed '+seed+', '+n+' Personen: Wert '+r.score+' statt '+best,Math.abs(r.score-best)<1e-9);
+    }
+  });
+
+  grp('Vetos werden eingehalten',function(t){
+    var st=klasse(4,function(){return 1;});
+    st[0].w1='s1';st[1].w1='s0';st[2].w1='s3';st[3].w1='s2';
+    var P=CORE.planPairs(st,W,[['s0','s1']],[],{runs:40,seed:1});
+    t('gegenseitiger Wunsch mit Veto wird getrennt',!hatPaar(P.pairs,0,1));
+    for(var seed=1;seed<=5;seed++){
+      var rnd=CORE.mulberry32(seed*104729), s32=klasse(32,rnd), vetos=zufallsVetos(32,8,rnd);
+      var Q=CORE.planPairs(s32,W,vetos,[],{runs:60,seed:seed});
+      var ev=CORE.evaluate(s32,mateOf(32,Q.pairs),Q.matrix.S,Q.matrix.F,W);
+      t('32 Personen, 8 Vetos, Seed '+seed+': '+ev.violations.length+' Verletzung(en)',ev.violations.length===0);
+    }
+  });
+
+  grp('Feste Paare und Einzelplätze',function(t){
+    var st=klasse(11,CORE.mulberry32(5));
+    st[0].alone=true;st[1].alone=true;
+    st[2].w1='s3';st[3].w1='s2';st[9].w1='s8';st[8].w1='s9';
+    var fixed=[['s2','s9'],['s4','s5'],['s5','s6'],['s7','x99']];
+    var P=CORE.planPairs(st,W,[],fixed,{runs:40,seed:3});
+    t('festes Paar s2/s9 sitzt zusammen',hatPaar(P.pairs,2,9));
+    t('festes Paar s4/s5 sitzt zusammen',hatPaar(P.pairs,4,5));
+    t('zweite Festlegung derselben Person wird übergangen',!hatPaar(P.pairs,5,6));
+    t('Einzel s0 und s1 sitzen allein',P.singles.indexOf(0)>=0&&P.singles.indexOf(1)>=0
+      &&!P.pairs.some(function(p){return p.indexOf(0)>=0||p.indexOf(1)>=0;}));
+    var seen=[];P.pairs.forEach(function(p){seen.push(p[0],p[1]);});seen=seen.concat(P.singles);
+    t('jede Person genau einmal verplant',seen.length===11&&seen.slice().sort(function(a,b){return a-b;}).join()==='0,1,2,3,4,5,6,7,8,9,10');
+    t('ungerade Restzahl: genau ein zusätzlicher Einzelplatz',P.singles.length===3);
+    t('Belegungseinheiten = Paare + Einzelplätze',P.units.length===P.pairs.length+P.singles.length);
+  });
+
+  grp('Gleicher Seed, gleicher Plan',function(t){
+    var st=klasse(24,CORE.mulberry32(77)), v=[['s1','s2'],['s3','s4']];
+    var a=CORE.planPairs(st,W,v,[['s5','s6']],{runs:60,seed:9});
+    var b=CORE.planPairs(st,W,v,[['s5','s6']],{runs:60,seed:9});
+    t('Paare und Einzelplätze identisch',JSON.stringify([a.pairs,a.singles])===JSON.stringify([b.pairs,b.singles]));
+  });
+
+  grp('Auswertung zählt vollständig',function(t){
+    var st=klasse(31,CORE.mulberry32(11)), P=CORE.planPairs(st,W,[],[],{runs:60,seed:2});
+    var ev=CORE.evaluate(st,mateOf(31,P.pairs),P.matrix.S,P.matrix.F,W), s=0;
+    P.pairs.forEach(function(p){s+=P.matrix.S[p[0]][p[1]];});
+    t('jede Person in genau einer Kategorie',ev.mutual+ev.oneSided+ev.wishedOnly+ev.none+ev.alone===31);
+    t('erfüllte Wünsche = gegenseitig + einseitig',ev.fulfilled===ev.mutual+ev.oneSided);
+    t('gegenseitig zählt beide Personen (gerade)',ev.mutual%2===0);
+    t('erfüllt höchstens alle Wünsche',ev.fulfilled<=ev.wishesTotal);
+    t('Punktzahl = Summe der Paarwerte',Math.abs(ev.score-s)<1e-9);
+  });
+
+  grp('Platzzahl je Anordnung',function(t){
+    // Tische je vollem Muster: Reihe, Vierer-/Sechserinsel, Mittelblock-Reihe
+    var BLOCK={reihen:function(c){return c;},inseln4:function(){return 2;},inseln6:function(){return 3;},mittelblock:function(){return 4;}};
+    KINDS.forEach(function(k){
+      var bad=[];
+      for(var n=1;n<=24;n++)for(var c=1;c<=6;c++){
+        var cap=CORE.patternCapacity(k,n,c), g=CORE.buildLayout(k,cap,0,{cols:c});
+        var blk=BLOCK[k]?BLOCK[k](c):1;
+        if(cap<n||cap>=n+blk||cap%blk||g.desks.length!==cap||g.desks.some(function(d){return d.slots.length!==2;})) bad.push(n+'/'+c);
+      }
+      t(k+': volle Muster, Tischzahl = patternCapacity, zwei Plätze je Tisch'+(bad.length?' (n/Spalten '+bad.slice(0,4).join(', ')+')':''),!bad.length);
+    });
+    var bad=[];
+    for(var m=1;m<=40;m++){var g=CORE.buildLayout('klausur',0,m,{cols:3});if(g.desks.length!==m||g.desks.some(function(d){return d.slots.length!==1;}))bad.push(m);}
+    t('klausur: ein Einzeltisch je Person'+(bad.length?' ('+bad.slice(0,4).join(', ')+')':''),!bad.length);
+  });
+
+  grp('Tische überlappen nicht',function(t){
+    var minAbst=CORE.geo.SH;
+    KINDS.concat(['klausur']).forEach(function(k){
+      var bad=[];
+      for(var n=1;n<=24;n++)for(var c=1;c<=6;c++){
+        var g=k==='klausur'?CORE.buildLayout(k,0,2*n,{cols:c}):CORE.buildLayout(k,CORE.patternCapacity(k,n,c),0,{cols:c});
+        var D=g.desks,hit=false;
+        for(var i=0;i<D.length&&!hit;i++)for(var j=i+1;j<D.length&&!hit;j++){
+          var a=D[i],b=D[j];
+          if(!a.rot&&!b.rot){
+            var ox=Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x), oy=Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y);
+            hit=ox>0.5&&oy>0.5;
+          } else a.slots.forEach(function(p){b.slots.forEach(function(q){if(Math.hypot(p.cx-q.cx,p.cy-q.cy)<minAbst)hit=true;});});
+        }
+        if(hit) bad.push(n+'/'+c);
+      }
+      t(k+': keine Überdeckung'+(bad.length?' (n/Spalten '+bad.slice(0,4).join(', ')+')':''),!bad.length);
+    });
+  });
+
+  return groups;
+}
+if(typeof module!=='undefined') module.exports=CORE;
+</script>
+
+<script id="ui">
+(function(){
+var $=function(s){return document.querySelector(s);};
+var uid=1;
+var state={students:[],vetos:[],fixed:[],weights:{w1:3,w2:2,mutual:4},runs:120,seed:1,
+           layout:'reihen',cols:3,mode:'seat',reserve:0,view:'color',seatMap:null,layoutGeo:null,result:null};
+var sel=null;
+
+/* ---------- Datenpflege ---------- */
+function newStudent(name){return {id:'s'+(uid++),name:name||'',w1:null,w2:null,alone:false};}
+function byId(id){return state.students.filter(function(s){return s.id===id;})[0];}
+function nameOf(id){var s=byId(id);return s?s.name:'?';}
+function shortName(n){
+  n=(n||'').trim(); if(n.length<=12) return n;
+  var p=n.split(/\s+/);
+  if(p.length>1){var s=p[0]+' '+p[p.length-1][0]+'.';if(s.length<=13) return s;return p[0].slice(0,11)+'…';}
+  return n.slice(0,11)+'…';
+}
+function parseNames(){
+  var lines=$('#namesIn').value.split(/\r?\n/).map(function(l){return l.trim();}).filter(Boolean);
+  var kept=[];
+  lines.forEach(function(nm){
+    var i=2,base=nm; while(kept.indexOf(nm)>=0){nm=base+' ('+i+')';i++;}
+    kept.push(nm);
+  });
+  // Vorhandene Personen anhand des Namens weiterverwenden, damit Wünsche,
+  // Vetos und Festlegungen erhalten bleiben.
+  var byName={};
+  state.students.forEach(function(st){ if(!(st.name in byName)) byName[st.name]=st; });
+  state.students=kept.map(function(nm){ return byName[nm]||newStudent(nm); });
+  cleanRefs();
+  renderAll();
+}
+function syncNames(){
+  var el=$('#namesIn');
+  if(el===document.activeElement) return;   // nicht beim Tippen überschreiben
+  el.value=state.students.map(function(s){return s.name;}).join('\n');
+}
+function optionsHTML(cur,exclude){
+  var h='<option value="">—</option>';
+  state.students.forEach(function(s){
+    if(s.id===exclude) return;
+    h+='<option value="'+s.id+'"'+(cur===s.id?' selected':'')+'>'+esc(s.name)+'</option>';
+  });
+  return h;
+}
+function esc(t){return String(t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+
+function renderTable(){
+  var tb=$('#tblStudents tbody'); tb.innerHTML='';
+  state.students.forEach(function(s,i){
+    var tr=document.createElement('tr');
+    tr.innerHTML='<td><input type="text" data-f="name" value="'+esc(s.name)+'"></td>'+
+      '<td><select data-f="w1">'+optionsHTML(s.w1,s.id)+'</select></td>'+
+      '<td><select data-f="w2">'+optionsHTML(s.w2,s.id)+'</select></td>'+
+      '<td style="text-align:center"><input type="checkbox" data-f="alone"'+(s.alone?' checked':'')+'></td>'+
+      '<td><button class="mini" data-f="del" title="Entfernen">×</button></td>';
+    tr.querySelectorAll('[data-f]').forEach(function(el){
+      var f=el.getAttribute('data-f');
+      if(f==='del'){el.onclick=function(){state.students.splice(i,1);cleanRefs();renderAll();};return;}
+      el.onchange=function(){
+        if(f==='name') s.name=el.value.trim();
+        else if(f==='alone') s.alone=el.checked;
+        else s[f]=el.value||null;
+        if(f==='w1'&&s.w1&&s.w1===s.w2) s.w2=null;
+        if(f==='w2'&&s.w2&&s.w2===s.w1) s.w2=null;
+        renderAll();
+      };
+    });
+    tb.appendChild(tr);
+  });
+  $('#countInfo').innerHTML='<small>'+state.students.length+' Namen'+
+    (state.students.length%2?', ungerade Zahl: eine Person sitzt allein':'')+'</small>';
+}
+function cleanRefs(){
+  var ids={}; state.students.forEach(function(s){ids[s.id]=1;});
+  state.students.forEach(function(s){if(s.w1&&!ids[s.w1])s.w1=null;if(s.w2&&!ids[s.w2])s.w2=null;});
+  state.vetos=state.vetos.filter(function(p){return ids[p[0]]&&ids[p[1]];});
+  state.fixed=state.fixed.filter(function(p){return ids[p[0]]&&ids[p[1]];});
+  state.seatMap=null;state.result=null;
+}
+function renderSelects(){
+  ['#vetoA','#vetoB','#fixA','#fixB'].forEach(function(q){
+    var el=$(q),cur=el.value; el.innerHTML=optionsHTML(cur,null);
+  });
+}
+function renderChips(){
+  var v=$('#vetoList'); v.innerHTML='';
+  state.vetos.forEach(function(p,i){
+    var c=document.createElement('span');c.className='chip';
+    c.innerHTML=esc(nameOf(p[0]))+' ✕ '+esc(nameOf(p[1]))+' <button title="Veto entfernen">×</button>';
+    c.querySelector('button').onclick=function(){state.vetos.splice(i,1);renderAll();};
+    v.appendChild(c);
+  });
+  if(!state.vetos.length) v.innerHTML='<small>Keine Vetos gesetzt.</small>';
+  var f=$('#fixList'); f.innerHTML='';
+  state.fixed.forEach(function(p,i){
+    var c=document.createElement('span');c.className='chip fix';
+    c.innerHTML=esc(nameOf(p[0]))+' + '+esc(nameOf(p[1]))+' <button title="Festlegung entfernen">×</button>';
+    c.querySelector('button').onclick=function(){state.fixed.splice(i,1);renderAll();};
+    f.appendChild(c);
+  });
+  if(!state.fixed.length) f.innerHTML='<small>Keine Festlegungen.</small>';
+}
+function renderAll(){renderTable();renderSelects();renderChips();syncNames();renderPlan();}
+
+/* ---------- Optimierung ---------- */
+function readWeights(){
+  state.weights={w1:+$('#wW1').value||0,w2:+$('#wW2').value||0,mutual:+$('#wMut').value||0};
+  state.runs=Math.max(10,+$('#wRuns').value||120);
+  state.seed=Math.max(1,+$('#wSeed').value||1);
+  state.cols=Math.max(1,+$('#colsIn').value||3);
+  state.layout=$('#layoutSel').value;
+  state.mode=$('#modeSel').value;
+  state.reserve=Math.max(0,Math.min(12,+$('#reserveIn').value||0));
+  state.view=$('#viewSel').value;
+}
+function compute(){
+  readWeights();
+  var st=state.students.filter(function(s){return s.name;});
+  if(st.length<2){status('Bitte zuerst Namen übernehmen.',true);return;}
+  var P=CORE.planPairs(st,state.weights,state.vetos,state.fixed,{runs:state.runs,seed:state.seed});
+  state.students=st;
+  state.matrix=P.matrix;
+  state.pairs=P.pairs;
+  state.singles=P.singles;
+  state.units=P.units;
+  state.optInfo=P.optInfo;
+  renderTable();renderSelects();renderChips();
+  buildSeatMap();
+  renderPlan();
+}
+function buildSeatMap(){
+  var kind=state.layout;
+  var geo, map=[];
+  if(kind==='klausur'){
+    geo=CORE.buildLayout(kind,0,state.students.length+state.reserve,{cols:state.cols});
+    // Wunschpartner bewusst weit auseinander setzen
+    var first=[],second=[];
+    state.pairs.forEach(function(p){first.push(p[0]);second.push(p[1]);});
+    var order=first.concat(state.singles,second);
+    var slots=flatSlots(geo);
+    var half=Math.ceil(slots.length/2), arranged=new Array(slots.length).fill(null);
+    var ai=0;
+    for(var i=0;i<slots.length&&ai<order.length;i++){
+      // abwechselnd vordere und hintere Hälfte füllen
+      var pos = (i%2===0)? Math.floor(i/2) : half+Math.floor(i/2);
+      if(pos>=slots.length) pos=i;
+      if(arranged[pos]==null) arranged[pos]=order[ai++];
+    }
+    for(var j=0;j<slots.length&&ai<order.length;j++) if(arranged[j]==null) arranged[j]=order[ai++];
+    map=arranged;
+  } else {
+    var units=state.units||[];
+    var cap=CORE.patternCapacity(kind,units.length+state.reserve,state.cols);
+    geo=CORE.buildLayout(kind,cap,0,{cols:state.cols});
+    var slots2=flatSlots(geo);
+    map=new Array(slots2.length).fill(null);
+    var ui=0, rest=[];
+    geo.desks.forEach(function(d,di){
+      if(ui>=units.length) return;
+      var u=units[ui++];
+      var i0=slotIx(slots2,di,0), i1=slotIx(slots2,di,1);
+      if(i0>=0) map[i0]=u[0]; else rest.push(u[0]);
+      if(u[1]!=null){ if(i1>=0) map[i1]=u[1]; else rest.push(u[1]); }
+    });
+    for(;ui<units.length;ui++){rest.push(units[ui][0]);if(units[ui][1]!=null)rest.push(units[ui][1]);}
+    for(var q=0;q<map.length&&rest.length;q++) if(map[q]==null) map[q]=rest.shift();
+  }
+  state.layoutGeo=geo;
+  state.seatMap=map;
+  sel=null;
+}
+function slotIx(slots,di,k){
+  for(var i=0;i<slots.length;i++) if(slots[i].desk===di&&slots[i].k===k) return i;
+  return -1;
+}
+function flatSlots(geo){
+  var out=[];
+  geo.desks.forEach(function(d,di){d.slots.forEach(function(s,k){out.push({desk:di,k:k,cx:s.cx,cy:s.cy,rot:d.rot||0});});});
+  return out;
+}
+function mateArray(){
+  var n=state.students.length, mate=new Array(n).fill(-1);
+  var geo=state.layoutGeo, map=state.seatMap;
+  if(!geo) return mate;
+  var slots=flatSlots(geo);
+  geo.desks.forEach(function(d,di){
+    if(d.slots.length!==2) return;
+    var a=map[slots.findIndex(function(s){return s.desk===di&&s.k===0;})];
+    var b=map[slots.findIndex(function(s){return s.desk===di&&s.k===1;})];
+    if(a!=null&&b!=null){mate[a]=b;mate[b]=a;}
+  });
+  return mate;
+}
+
+/* ---------- Darstellung ---------- */
+function status(t,isWarn){$('#statusBox').innerHTML=t?'<div class="'+(isWarn?'warnbox':'note')+'">'+t+'</div>':'';}
+function renderPlan(){
+  document.body.classList.toggle('plainview',state.view==='plain');
+  var box=$('#planBox'), stats=$('#statsBox'), pl=$('#pairList');
+  $('#colsField').style.display=(['reihen','inseln4','inseln6','klausur'].indexOf($('#layoutSel').value)>=0)?'':'none';
+  if(!state.seatMap||!state.layoutGeo){box.innerHTML='<p style="padding:24px;color:#5f6d67">Noch kein Plan berechnet.</p>';stats.innerHTML='';pl.innerHTML='';$('#planTitle').style.display='none';return;}
+  var st=state.students, M=state.matrix, mate=mateArray();
+  var ev=CORE.evaluate(st,mate,M.S,M.F,state.weights);
+  var stat=[
+    ['Gegenseitig',ev.mutual,'Kinder mit erwidertem Wunsch'],
+    ['Einseitig',ev.oneSided,'Wunsch erfüllt, nicht erwidert'],
+    ['Ohne Wunsch',ev.none+ev.wishedOnly,'kein eigener Wunsch erfüllt'],
+    ['Einzelplätze',ev.alone,'ohne Nachbarn']
+  ];
+  stats.innerHTML=stat.map(function(s){return '<div class="stat"><b>'+s[1]+'</b><span>'+s[0]+'</span></div>';}).join('')+
+    '<div class="stat"><b>'+ev.fulfilled+' / '+st.length+'</b><span>mit erfülltem Wunsch</span></div>';
+  var msg='';
+  if(ev.violations.length) msg+='<div class="warnbox">Veto verletzt: '+ev.violations.map(function(v){return esc(st[v[0]].name)+' / '+esc(st[v[1]].name);}).join(', ')+'. Die Vorgaben lassen sich nicht alle gleichzeitig erfüllen.</div>';
+  if(state.optInfo) msg+='<div class="note">Bestwert in '+state.optInfo.hits+' von '+state.optInfo.runs+' Rechenläufen erreicht. Das Verfahren ist eine Heuristik, also nicht beweisbar optimal; viele Treffer sprechen dafür, dass das Optimum gefunden wurde.</div>';
+  if(ev.alone) msg+='<div class="note">Einzelplätze belegen einen regulären Tisch allein, der Nachbarplatz bleibt frei. Sie können ihn frei im Muster verschieben.</div>';
+  if(state.layout==='klausur') msg+='<div class="note">Klausurmodus: Einzeltische, Wunschpartner werden bewusst weit auseinander gesetzt. Die Wunschstatistik oben bezieht sich hier auf keine Nachbarschaften.</div>';
+  $('#statusBox').innerHTML=msg;
+
+  box.innerHTML=svgPlan(ev);
+  bindSeats();
+
+  $('#planTitle').style.display='';
+  $('#planTitle').textContent='Sitzplan – '+$('#layoutSel').selectedOptions[0].textContent;
+  var rows=[];
+  var done={};
+  st.forEach(function(s,i){
+    var m=mate[i]; if(m>=0&&done[i]) return;
+    var b='';
+    var p=ev.perStudent[i];
+    if(m<0) rows.push('<div>'+esc(s.name)+'<span class="badge">Einzelplatz</span></div>');
+    else{
+      done[m]=1;done[i]=1;
+      var both=(p.status==='mutual');
+      var vio=M.F[i][m];
+      b=vio?'<span class="badge vio">Veto</span>':both?'<span class="badge mut">gegenseitig</span>':
+        (p.status==='one-mine'||ev.perStudent[m].status==='one-mine')?'<span class="badge one">einseitig</span>':'<span class="badge">kein Wunsch</span>';
+      rows.push('<div>'+esc(s.name)+' &nbsp;·&nbsp; '+esc(st[m].name)+b+'</div>');
+    }
+  });
+  pl.innerHTML='<h3>Paare</h3>'+rows.join('');
+}
+
+function seatFill(status,vio){
+  if(state.view==='plain') return '#ffffff';
+  if(vio) return '#f7dfe2';
+  if(status==='mutual') return '#0c7aac';
+  if(status==='one-mine') return '#f3e6c9';
+  if(status==='one-theirs') return '#faf4e8';
+  if(status==='alone') return '#efeae2';
+  return '#fffdf8';
+}
+function svgPlan(ev){
+  var geo=state.layoutGeo, map=state.seatMap, st=state.students, M=state.matrix;
+  var slots=flatSlots(geo), mate=mateArray();
+  var g=CORE.geo;
+  var s='<svg viewBox="0 0 '+Math.round(geo.w)+' '+Math.round(geo.h)+'" width="'+Math.round(geo.w)+'" xmlns="http://www.w3.org/2000/svg" font-family="'+
+    'Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif">';
+  s+='<rect x="0" y="0" width="'+geo.w+'" height="'+geo.h+'" fill="#fff"/>';
+  s+='<rect x="'+geo.board.x+'" y="'+geo.board.y+'" width="'+geo.board.w+'" height="'+geo.board.h+'" rx="2" fill="#12332e"/>'+
+     '<text x="'+(geo.board.x+geo.board.w/2)+'" y="'+(geo.board.y-7)+'" text-anchor="middle" font-size="12" fill="#5f6d67">Tafel</text>';
+  // Tische
+  geo.desks.forEach(function(d,di){
+    var tr=d.rot?' transform="rotate('+d.rot.toFixed(2)+','+d.rcx.toFixed(1)+','+d.rcy.toFixed(1)+')"':'';
+    s+='<rect x="'+d.x.toFixed(1)+'" y="'+d.y.toFixed(1)+'" width="'+d.w+'" height="'+d.h+'" rx="5" fill="#efeae2" stroke="#e2dbcd"'+tr+'/>';
+  });
+  // Sitzplätze
+  slots.forEach(function(sl,si){
+    var stu=map[si];
+    var d=geo.desks[sl.desk];
+    var w=(d.slots.length===2&&d.h>d.w)?g.SH:g.SW, h=(d.slots.length===2&&d.h>d.w)?g.SW:g.SH;
+    var x=sl.cx-w/2, y=sl.cy-h/2;
+    var tr=sl.rot?' transform="rotate('+sl.rot.toFixed(2)+','+sl.cx.toFixed(1)+','+sl.cy.toFixed(1)+')"':'';
+    var fill='#fffdf8', stroke='#cfc6b5', txt='#25302e', dash='';
+    if(stu!=null){
+      var p=ev.perStudent[stu], vio=(mate[stu]>=0&&M.F[stu][mate[stu]]);
+      fill=seatFill(p.status,vio);
+      if(p.status==='mutual'&&state.view!=='plain') txt='#ffffff';
+      stroke=(vio&&state.view!=='plain')?'#b5152b':'#a89d8c';
+    } else {dash=' stroke-dasharray="3 3"';}
+    s+='<g class="seat" data-slot="'+si+'"'+tr+'>'+
+       '<rect class="seatrect" x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+w+'" height="'+h+'" rx="3" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+(si===sel?2.4:1)+'"'+dash+'/>';
+    if(isSel(slots,si)) s+='<rect x="'+(x-3).toFixed(1)+'" y="'+(y-3).toFixed(1)+'" width="'+(w+6)+'" height="'+(h+6)+'" rx="4" fill="none" stroke="#b8863b" stroke-width="1.6" stroke-dasharray="4 3"/>';
+    if(stu!=null){
+      var nm=shortName(st[stu].name), parts=nm.split(' ');
+      var fs=w<60?9.5:11;
+      if(parts.length>1&&nm.length>9){
+        s+='<text x="'+sl.cx.toFixed(1)+'" y="'+(sl.cy-1).toFixed(1)+'" text-anchor="middle" font-size="'+fs+'" fill="'+txt+'">'+esc(parts[0])+'</text>';
+        s+='<text x="'+sl.cx.toFixed(1)+'" y="'+(sl.cy+11).toFixed(1)+'" text-anchor="middle" font-size="'+fs+'" fill="'+txt+'">'+esc(parts.slice(1).join(' '))+'</text>';
+      } else {
+        s+='<text x="'+sl.cx.toFixed(1)+'" y="'+(sl.cy+4).toFixed(1)+'" text-anchor="middle" font-size="'+fs+'" fill="'+txt+'">'+esc(nm)+'</text>';
+      }
+    }
+    s+='</g>';
+  });
+  // Wunschlinien der ausgewählten Person
+  if(state.view!=='plain'&&state.mode==='seat'&&sel!=null&&map[sel]!=null&&$('#chkLines').checked){
+    var me=map[sel], from=slots[sel];
+    [st[me].w1,st[me].w2].forEach(function(wid,k){
+      if(!wid) return;
+      var ti=-1; st.forEach(function(x,ix){if(x.id===wid) ti=ix;});
+      if(ti<0) return;
+      var tslot=-1; map.forEach(function(v,ix){if(v===ti) tslot=ix;});
+      if(tslot<0) return;
+      var to=slots[tslot];
+      s+='<line x1="'+from.cx.toFixed(1)+'" y1="'+from.cy.toFixed(1)+'" x2="'+to.cx.toFixed(1)+'" y2="'+to.cy.toFixed(1)+
+         '" stroke="#0c7aac" stroke-width="'+(k?1.2:1.8)+'" stroke-dasharray="'+(k?'3 4':'6 4')+'" opacity=".75"/>'+
+         '<circle cx="'+to.cx.toFixed(1)+'" cy="'+to.cy.toFixed(1)+'" r="4" fill="#0c7aac"/>';
+    });
+  }
+  s+='</svg>';
+  return s;
+}
+function isSel(slots,si){
+  if(sel==null) return false;
+  if(state.mode==='desk') return slots[si].desk===sel;
+  return si===sel;
+}
+function swapSeats(a,b){
+  var t=state.seatMap[a];state.seatMap[a]=state.seatMap[b];state.seatMap[b]=t;
+}
+function swapDesks(da,db){
+  if(da===db) return;
+  var slots=flatSlots(state.layoutGeo);
+  for(var k=0;k<2;k++){
+    var ia=slotIx(slots,da,k), ib=slotIx(slots,db,k);
+    if(ia>=0&&ib>=0) swapSeats(ia,ib);
+  }
+}
+/* Klick, Ziehen und Tastatur greifen auf dieselbe Logik zu. */
+function activate(si){
+  var slots=flatSlots(state.layoutGeo);
+  var key=(state.mode==='desk')?slots[si].desk:si;
+  if(sel==null){sel=key;}
+  else if(sel===key){sel=null;}
+  else{
+    if(state.mode==='desk') swapDesks(sel,key); else swapSeats(sel,key);
+    sel=null;
+  }
+  renderPlan();
+}
+function applyDrop(fromSlot,toSlot){
+  var slots=flatSlots(state.layoutGeo);
+  if(state.mode==='desk'){
+    var da=slots[fromSlot].desk, db=slots[toSlot].desk;
+    if(da===db) return false;
+    swapDesks(da,db);
+  } else {
+    if(fromSlot===toSlot) return false;
+    swapSeats(fromSlot,toSlot);
+  }
+  sel=null; renderPlan(); return true;
+}
+var dragFrom=null, dragMoved=false;
+function bindSeats(){
+  var box=$('#planBox');
+  box.querySelectorAll('.seat').forEach(function(el){
+    var si=+el.getAttribute('data-slot');
+    el.setAttribute('tabindex','0');
+    el.setAttribute('role','button');
+    el.setAttribute('aria-label',seatLabel(si));
+    el.addEventListener('pointerdown',function(e){
+      dragFrom=si;dragMoved=false;box.classList.add('dragging');
+      if(el.setPointerCapture&&e.pointerId!=null){try{el.setPointerCapture(e.pointerId);}catch(err){}}
+    });
+    el.addEventListener('pointermove',function(){if(dragFrom!=null)dragMoved=true;});
+    el.addEventListener('keydown',function(e){
+      if(e.key==='Enter'||e.key===' '||e.key==='Spacebar'){e.preventDefault();activate(si);}
+      else if(e.key==='Escape'&&sel!=null){sel=null;renderPlan();}
+    });
+  });
+}
+function seatLabel(si){
+  var slots=flatSlots(state.layoutGeo), stu=state.seatMap[si];
+  var who=(stu==null)?'freier Platz':state.students[stu].name;
+  return who+', Tisch '+(slots[si].desk+1)+', Platz '+(slots[si].k+1);
+}
+function onPointerUp(e){
+  if(dragFrom==null) return;
+  var from=dragFrom; dragFrom=null;
+  $('#planBox').classList.remove('dragging');
+  var el=(typeof document.elementFromPoint==='function')?document.elementFromPoint(e.clientX,e.clientY):null;
+  var g2=el&&el.closest?el.closest('.seat'):null;
+  if(!g2||!$('#planBox').contains(g2)){ if(!dragMoved) activate(from); return; }
+  var to=+g2.getAttribute('data-slot');
+  if(to===from||!dragMoved){ activate(from); return; }
+  applyDrop(from,to);
+}
+window.addEventListener('pointerup',onPointerUp);
+window.addEventListener('pointercancel',function(){dragFrom=null;$('#planBox').classList.remove('dragging');});
+
+/* ---------- Speichern / Laden ---------- */
+function save(){
+  readWeights();
+  var data={version:1,students:state.students,vetos:state.vetos,fixed:state.fixed,
+            weights:state.weights,runs:state.runs,seed:state.seed,layout:state.layout,cols:state.cols,reserve:state.reserve,view:state.view,
+            seatMap:state.seatMap};
+  var blob=new Blob([JSON.stringify(data,null,1)],{type:'application/json'});
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='sitzplan.json'; a.click(); URL.revokeObjectURL(a.href);
+}
+function load(file){
+  var r=new FileReader();
+  r.onload=function(){
+    try{
+      var d=JSON.parse(r.result);
+      state.students=(d.students||[]).map(function(s){return {id:s.id,name:s.name,w1:s.w1||null,w2:s.w2||null,alone:!!s.alone};});
+      state.vetos=d.vetos||[];state.fixed=d.fixed||[];
+      if(d.weights){$('#wW1').value=d.weights.w1;$('#wW2').value=d.weights.w2;$('#wMut').value=d.weights.mutual;}
+      if(d.runs)$('#wRuns').value=d.runs; if(d.seed)$('#wSeed').value=d.seed;
+      if(d.layout)$('#layoutSel').value=d.layout; if(d.cols)$('#colsIn').value=d.cols; if(d.reserve!=null)$('#reserveIn').value=d.reserve; if(d.view)$('#viewSel').value=d.view;
+      var maxN=0; state.students.forEach(function(s){var m=/^s(\d+)$/.exec(s.id||'');if(m)maxN=Math.max(maxN,+m[1]);});
+      uid=maxN+1;
+      state.seatMap=null;state.result=null;
+      $('#namesIn').value=state.students.map(function(s){return s.name;}).join('\n');
+      renderAll();
+      status('Datei geladen. Für den Plan bitte neu berechnen.',false);
+    }catch(e){status('Diese Datei ließ sich nicht lesen: '+e.message,true);}
+  };
+  r.readAsText(file);
+}
+
+/* ---------- Beispielklasse ---------- */
+function demo(){
+  // Erfundene Vornamen ohne Nachnamen: keine echten Schülerdaten im Repo.
+  var names=['Ada','Bo','Cleo','Dario','Ella','Fynn','Gina','Hugo','Ines','Jan','Kim','Luca',
+   'Mia','Noah','Ole','Pia','Quinn','Rosa','Sam','Tilda','Ugo','Vic','Wanda','Xaver',
+   'Yara','Zeno','Alma','Ben','Cem','Dina','Emil','Fee'];
+  $('#namesIn').value=names.join('\n');
+  parseNames();
+  var rnd=CORE.mulberry32(7), n=state.students.length;
+  state.students.forEach(function(s,i){
+    var a=Math.floor(rnd()*n), b=Math.floor(rnd()*n);
+    // Cliquen: Wünsche eher in der Nähe der Listenposition
+    if(rnd()<0.75) a=(i+1+Math.floor(rnd()*4))%n;
+    if(rnd()<0.6) b=(i+n-1-Math.floor(rnd()*4))%n;
+    if(a!==i) s.w1=state.students[a].id;
+    if(b!==i&&b!==a) s.w2=state.students[b].id;
+  });
+  state.vetos=[[state.students[0].id,state.students[1].id],[state.students[5].id,state.students[9].id]];
+  state.students[3].alone=false;
+  renderAll();
+  status('Beispielklasse mit 32 Namen geladen, inklusive zweier Vetos.',false);
+}
+
+/* ---------- Verdrahtung ---------- */
+$('#btnParse').onclick=parseNames;
+$('#btnAddOne').onclick=function(){state.students.push(newStudent('Neuer Name'));renderAll();};
+$('#btnVeto').onclick=function(){
+  var a=$('#vetoA').value,b=$('#vetoB').value;
+  if(!a||!b||a===b){status('Bitte zwei verschiedene Namen wählen.',true);return;}
+  if(state.vetos.some(function(p){return (p[0]===a&&p[1]===b)||(p[0]===b&&p[1]===a);})) return;
+  state.vetos.push([a,b]);renderAll();
+};
+$('#btnFix').onclick=function(){
+  var a=$('#fixA').value,b=$('#fixB').value;
+  if(!a||!b||a===b){status('Bitte zwei verschiedene Namen wählen.',true);return;}
+  if(state.fixed.some(function(p){return p.indexOf(a)>=0||p.indexOf(b)>=0;})){status('Einer der beiden ist schon festgelegt.',true);return;}
+  state.fixed.push([a,b]);renderAll();
+};
+$('#btnOpt').onclick=function(){
+  var b=this; b.disabled=true; b.textContent='Rechne …';
+  setTimeout(function(){try{compute();}finally{b.disabled=false;b.textContent='Sitzplan berechnen';}},30);
+};
+$('#layoutSel').onchange=function(){
+  readWeights();
+  if(state.pairs){buildSeatMap();renderPlan();} else renderPlan();
+};
+$('#colsIn').onchange=$('#layoutSel').onchange;
+$('#reserveIn').onchange=$('#layoutSel').onchange;
+$('#chkLines').onchange=renderPlan;
+$('#modeSel').onchange=function(){state.mode=this.value;sel=null;renderPlan();};
+$('#viewSel').onchange=function(){state.view=this.value;sel=null;renderPlan();};
+$('#btnPrint').onclick=function(){window.print();};
+$('#btnSave').onclick=save;
+$('#btnLoad').onclick=function(){$('#fileIn').click();};
+$('#fileIn').onchange=function(){if(this.files[0]) load(this.files[0]);this.value='';};
+$('#btnDemo').onclick=demo;
+document.querySelectorAll('.tabs button').forEach(function(b){
+  b.onclick=function(){
+    document.querySelectorAll('.tabs button').forEach(function(x){x.setAttribute('aria-selected',x===b?'true':'false');});
+    ['1','2'].forEach(function(t){$('#page-'+t).hidden=(t!==b.dataset.tab);});
+  };
+});
+renderAll();
+if(/selftest/.test(location.search)){
+  var gs=runSelfTests(), ok=gs.every(function(g){return !g.failures.length;});
+  gs.forEach(function(g){console[g.failures.length?'error':'log']('Selbsttest '+g.name+': '+g.passed+'/'+g.total+(g.failures.length?' – '+g.failures.join('; '):''));});
+  status('Selbsttest: '+(ok?'alle '+gs.length+' Gruppen grün.':'Befund, Einzelheiten in der Konsole.'),!ok);
+}
+})();
+</script>
+</body>
+</html>
