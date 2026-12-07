@@ -114,8 +114,9 @@ export interface WuStundeKurz {
 }
 export interface WuAbwesenheit {
   id: number; studentId: number; name: string; vonDatum: string; bisDatum: string; von: string; bis: string;
-  grund: string; text: string; entschuldigt: boolean; status: string; nurDieseStunde: boolean;
+  grund: string; grundId: number; text: string; entschuldigt: boolean; status: string; nurDieseStunde: boolean;
 }
+export interface WuGrund { id: number; name: string }
 export interface WuKbSchueler { id: number; name: string; vorname: string; nachname: string; klasse: string; abwesend: boolean; befreit: boolean }
 export interface WuEintrag { id: number; schueler: string; fach: string; lehrkraft: string; text: string }
 export interface WuStunde {
@@ -163,4 +164,12 @@ export const wuEintrag = (ttid: number, studentIds: number[], text: string) =>
 export const wuEintragLoeschen = (ttid: number, eintragId: number) =>
   nacheinander(() => kb({ aktion: 'eintrag_loeschen', ttid, eintragId }));
 
-export function kbAbmeldenLeeren() { planCache.clear(); stundenCache.clear(); }
+let gruendeCache: WuGrund[] | null = null;
+export async function wuGruende(): Promise<WuGrund[]> {
+  if (!gruendeCache) gruendeCache = (await bruecke<{ gruende: WuGrund[] }>({ aktion: 'gruende' })).gruende;
+  return gruendeCache;
+}
+export const wuGrund = (ttid: number, studentId: number, grundId: number) =>
+  nacheinander(() => kb({ aktion: 'grund', ttid, studentId, grundId }));
+
+export function kbAbmeldenLeeren() { planCache.clear(); stundenCache.clear(); gruendeCache = null; }

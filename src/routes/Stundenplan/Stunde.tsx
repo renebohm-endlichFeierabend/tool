@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Loader2, CheckCircle2, Clock, RefreshCw, Trash2, Lock, BookOpen, NotebookPen } from 'lucide-react';
+import { Loader2, CheckCircle2, Clock, RefreshCw, Trash2, Lock, BookOpen, NotebookPen, DoorOpen } from 'lucide-react';
 import Header from '../../components/Header';
 import WebUntisAnmeldung from '../../components/WebUntisAnmeldung';
 import {
   brauchtAnmeldung, gemerkteStunde, wuStunde, wuAbwesend, wuVerspaetet, wuAnwesend, wuKontrolliert, wuLehrstoff,
-  wuEintrag, wuEintragLoeschen, type WuStunde, type WuAbwesenheit,
+  wuEintrag, wuEintragLoeschen, wuGruende, wuGrund, type WuStunde, type WuAbwesenheit, type WuGrund, type WuKbSchueler,
 } from '../../data/webuntisApi';
+import { toDateKey } from '../../data/dates';
 
 // Klassenbuch einer Stunde (seit 2026-12-07): Anwesenheit, Verspätung, „Abwesenheiten kontrolliert“, Lehrstoff und
 // Klassenbucheinträge. Jede Änderung geht sofort an WebUntis; die Brücke liest danach die Stunde neu (Kontrolle).
@@ -26,6 +27,97 @@ function zustandAus(st: WuStunde, sid: number): { z: Zustand; a?: WuAbwesenheit 
 
 const MINUTEN = [5, 10, 15, 20, 30];
 
+/** Minuten seit Stundenbeginn, wenn die Stunde gerade läuft (heute, zwischen Beginn und Ende); sonst null. */
+function minutenSeitBeginn(st: WuStunde): number | null {
+  if (st.datum !== toDateKey()) return null;
+  const jetzt = new Date();
+  const m = jetzt.getHours() * 60 + jetzt.getMinutes() - minuten(st.beginn);
+  return m >= 1 && minuten(st.beginn) + m <= minuten(st.ende) ? m : null;
+}
+
+interface ZeileProps {
+  st: WuStunde; s: WuKbSchueler; z: Zustand; echt: Zustand; a?: WuAbwesenheit; wartet: boolean;
+  gruende: WuGrund[]; spaetOffen: boolean;
+  onSetze: (z: Zustand, min?: number) => void; onKommt: () => void; onSpaetWahl: () => void; onGrund: (id: number) => void;
+}
+
+// Eine Zeile je Schüler. Wer „fehlt“ und hereinkommt: nach rechts wischen oder „kommt“ antippen →
+// Verspätung von Stundenbeginn bis jetzt.
+function SchuelerZeile({ st, s, z, echt, a, wartet, gruende, spaetOffen, onSetze, onKommt, onSpaetWahl, onGrund }: ZeileProps) {
+  const [start, setStart] = useState<number | null>(null);
+  const [dx, setDx] = useState(0);
+  const wischbar = z === 'fehlt' && echt !== 'lang' && st.darfAbwesenheit && !wartet;
+  const knopf = (ziel: Zustand, text: string, farbe: string) => (
+    <button disabled={!st.darfAbwesenheit || wartet || echt === 'lang'}
+      onClick={() => ziel === 'spaet' ? onSpaetWahl() : z !== ziel && onSetze(ziel)}
+      className={`px-2.5 py-1.5 rounded-lg text-xs font-medium min-h-[36px] border transition-colors disabled:opacity-60 ${
+        z === ziel ? farbe : 'bg-white border-stone-200 text-stone-600'}`}>{text}</button>
+  );
+  return (
+    <div className="relative rounded-xl overflow-hidden">
+      {wischbar && dx > 0 && (
+        <div className="absolute inset-0 bg-amber-500 text-white text-sm font-medium flex items-center pl-4 gap-2">
+          <DoorOpen size={16} />{dx > 90 ? 'Loslassen: kommt jetzt' : 'kommt …'}
+        </div>
+      )}
+      <div
+        className="relative p-2.5 rounded-xl bg-white border border-stone-200/60"
+        style={{ transform: dx ? `translateX(${dx}px)` : undefined, transition: start === null ? 'transform .2s' : undefined }}
+        onTouchStart={(e) => { if (wischbar) setStart(e.touches[0].clientX); }}
+        onTouchMove={(e) => { if (start !== null) setDx(Math.max(0, Math.min(160, e.touches[0].clientX - start))); }}
+        onTouchEnd={() => { if (start !== null && dx > 90) onKommt(); setStart(null); setDx(0); }}
+      >
+        <div className="flex items-center gap-2">
+          <div className="flex-1 min-w-0">
+            <div className="text-sm text-stone-800 truncate">{s.nachname} {s.vorname}</div>
+            {a && (
+              <div className="text-[11px] text-stone-500 truncate flex items-center gap-1">
+                {echt === 'lang' && <Lock size={11} />}
+                {echt === 'lang' && a.vonDatum !== a.bisDatum ? `${a.vonDatum.slice(8)}.–${a.bisDatum.slice(8)}. ` : ''}{a.von}–{a.bis}
+                {echt === 'lang' && a.grund && ` · ${a.grund}`}{a.status && ` · ${a.status}`}
+              </div>
+            )}
+          </div>
+          {wartet && <Loader2 size={14} className="animate-spin text-stone-400" />}
+          {echt === 'lang' ? (
+            <span className="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-red-50 text-red-700 border border-red-200">fehlt</span>
+          ) : (
+            <div className="flex gap-1">
+              {knopf('da', 'da', 'bg-emerald-600 border-emerald-600 text-white')}
+              {knopf('fehlt', 'fehlt', 'bg-red-600 border-red-600 text-white')}
+              {knopf('spaet', 'zu spät', 'bg-amber-500 border-amber-500 text-white')}
+            </div>
+          )}
+        </div>
+        {a && echt !== 'lang' && !wartet && (
+          <div className="mt-2 flex items-center gap-2">
+            <select aria-label="Abwesenheitsgrund" value={a.grundId || -1} onChange={(e) => onGrund(Number(e.target.value))}
+              className="flex-1 min-w-0 p-1.5 rounded-lg border border-stone-200 bg-white text-xs text-stone-700 min-h-[34px]">
+              <option value={-1}>ohne Grund</option>
+              {gruende.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+            </select>
+            {z === 'fehlt' && (
+              <button onClick={onKommt}
+                className="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-amber-300 bg-amber-50 text-amber-900 min-h-[34px] flex items-center gap-1">
+                <DoorOpen size={13} />kommt
+              </button>
+            )}
+          </div>
+        )}
+        {spaetOffen && (
+          <div className="mt-2 flex flex-wrap gap-1.5 items-center">
+            <span className="text-xs text-stone-500 mr-1">Minuten:</span>
+            {MINUTEN.map((m) => (
+              <button key={m} onClick={() => onSetze('spaet', m)}
+                className="px-3 py-1.5 rounded-lg text-xs border border-amber-300 bg-amber-50 text-amber-900 min-h-[36px]">{m}</button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function Stunde() {
   const navigate = useNavigate();
   const ttid = Number(useParams().ttid);
@@ -39,6 +131,8 @@ export default function Stunde() {
   const [eintragText, setEintragText] = useState('');
   const [eintragFuer, setEintragFuer] = useState<Set<number>>(new Set());
   const [beschaeftigt, setBeschaeftigt] = useState('');
+  const [gruende, setGruende] = useState<WuGrund[]>([]);
+  useEffect(() => { if (angemeldet) wuGruende().then(setGruende).catch(() => { /* Auswahl bleibt leer */ }); }, [angemeldet]);
 
   const laden = () => {
     setLaedt(true); setFehler('');
@@ -66,6 +160,16 @@ export default function Stunde() {
       setOffen((o) => { const n = { ...o }; delete n[sid]; return n; });
     }
   };
+
+  const kommt = (sid: number) => {
+    if (!st) return;
+    const m = minutenSeitBeginn(st);
+    if (m === null) { setSpaetWahl(sid); return; }   // Stunde läuft nicht: Minuten von Hand
+    setze(sid, 'spaet', m);
+  };
+
+  const grund = (sid: number, id: number) =>
+    ausfuehren(`grund-${sid}`, () => wuGrund(ttid, sid, id));
 
   const zaehler = useMemo(() => {
     if (!st) return { da: 0, fehlt: 0, spaet: 0 };
@@ -116,52 +220,15 @@ export default function Stunde() {
             <div className="space-y-1.5">
               {st.schueler.map((s) => {
                 const { z: echt, a } = zustandAus(st, s.id);
-                const z = offen[s.id] ?? echt;
-                const wartet = s.id in offen;
-                const knopf = (ziel: Zustand, text: string, farbe: string) => (
-                  <button disabled={!st.darfAbwesenheit || wartet || echt === 'lang'}
-                    onClick={() => ziel === 'spaet' ? setSpaetWahl(spaetWahl === s.id ? null : s.id) : z !== ziel && setze(s.id, ziel)}
-                    className={`px-2.5 py-1.5 rounded-lg text-xs font-medium min-h-[36px] border transition-colors disabled:opacity-60 ${
-                      z === ziel ? farbe : 'bg-white border-stone-200 text-stone-600'}`}>{text}</button>
-                );
                 return (
-                  <div key={s.id} className="p-2.5 rounded-xl bg-white/70 border border-stone-200/60">
-                    <div className="flex items-center gap-2">
-                      <div className="flex-1 min-w-0">
-                        <div className="text-sm text-stone-800 truncate">{s.nachname} {s.vorname}</div>
-                        {a && (
-                          <div className="text-[11px] text-stone-500 truncate flex items-center gap-1">
-                            {echt === 'lang' && <Lock size={11} />}
-                            {echt === 'lang' ? `${a.vonDatum === a.bisDatum ? '' : `${a.vonDatum.slice(8)}.–${a.bisDatum.slice(8)}. `}${a.von}–${a.bis}` : `${a.von}–${a.bis}`}
-                            {a.grund && ` · ${a.grund}`}{a.status && ` · ${a.status}`}
-                          </div>
-                        )}
-                      </div>
-                      {wartet && <Loader2 size={14} className="animate-spin text-stone-400" />}
-                      {echt === 'lang' ? (
-                        <span className="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-red-50 text-red-700 border border-red-200">fehlt</span>
-                      ) : (
-                        <div className="flex gap-1">
-                          {knopf('da', 'da', 'bg-emerald-600 border-emerald-600 text-white')}
-                          {knopf('fehlt', 'fehlt', 'bg-red-600 border-red-600 text-white')}
-                          {knopf('spaet', 'zu spät', 'bg-amber-500 border-amber-500 text-white')}
-                        </div>
-                      )}
-                    </div>
-                    {spaetWahl === s.id && (
-                      <div className="mt-2 flex flex-wrap gap-1.5 items-center">
-                        <span className="text-xs text-stone-500 mr-1">Minuten:</span>
-                        {MINUTEN.map((m) => (
-                          <button key={m} onClick={() => setze(s.id, 'spaet', m)}
-                            className="px-3 py-1.5 rounded-lg text-xs border border-amber-300 bg-amber-50 text-amber-900 min-h-[36px]">{m}</button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+                  <SchuelerZeile key={s.id} st={st} s={s} z={offen[s.id] ?? echt} echt={echt} a={a}
+                    wartet={s.id in offen || beschaeftigt === `grund-${s.id}`} gruende={gruende} spaetOffen={spaetWahl === s.id}
+                    onSetze={(z, m) => setze(s.id, z, m)} onKommt={() => kommt(s.id)}
+                    onSpaetWahl={() => setSpaetWahl(spaetWahl === s.id ? null : s.id)} onGrund={(id) => grund(s.id, id)} />
                 );
               })}
             </div>
-            <p className="mt-2 text-[11px] text-stone-500 flex items-center gap-1"><Lock size={11} />Längere Abwesenheiten (z. B. ganzer Tag, vom Sekretariat) änderst du in WebUntis.</p>
+            <p className="mt-2 text-[11px] text-stone-500 flex items-center gap-1"><Lock size={11} />Kommt jemand später: Zeile nach rechts wischen oder „kommt“ – die Minuten setzt die App. Längere Abwesenheiten (z. B. ganzer Tag) änderst du in WebUntis.</p>
           </section>
 
           {/* Lehrstoff */}

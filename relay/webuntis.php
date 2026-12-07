@@ -23,6 +23,8 @@
  *   {"aktion":"lehrstoff","ttid":123,"text":"…"}
  *   {"aktion":"eintrag","ttid":123,"studentIds":[7],"text":"…"}  Klassenbucheintrag
  *   {"aktion":"eintrag_loeschen","ttid":123,"eintragId":5}
+ *   {"aktion":"gruende"}                         Abwesenheitsgründe der Schule
+ *   {"aktion":"grund","ttid":123,"studentId":7,"grundId":18}   Grund einer Abwesenheit dieser Stunde (-1 = keiner)
  * Schreibende Klassenbuch-Aufträge antworten mit der frisch gelesenen Stunde (Kontrolle).
  * jeweils mit "benutzer" und "passwort".
  *
@@ -531,7 +533,7 @@ function stunde(Sitzung $s, int $ttid): array {
         $abw[] = ['id' => (int)$a['id'], 'studentId' => (int)$a['person']['id'], 'name' => $a['person']['displayName'],
             'vonDatum' => datum_aus($a['startDate']), 'bisDatum' => datum_aus($a['endDate']),
             'von' => zeit_hhmm((int)$a['startTime']), 'bis' => zeit_hhmm((int)$a['endTime']),
-            'grund' => (string)($a['absenceReason']['name'] ?? ''), 'text' => (string)($a['text'] ?? ''),
+            'grund' => (string)($a['absenceReason']['name'] ?? ''), 'grundId' => (int)($a['absenceReason']['id'] ?? 0), 'text' => (string)($a['text'] ?? ''),
             'entschuldigt' => (bool)($a['excuseStatus']['isExcused'] ?? false),
             'status' => (string)($a['excuseStatus']['name'] ?? ''),
             'nurDieseStunde' => nur_diese_stunde($a, $p)];
@@ -723,6 +725,31 @@ function eintrag_loeschen(Sitzung $s, int $ttid, int $id): void {
         '_csrf' => csrf_aus($t)]);
 }
 
+function gruende(Sitzung $s): array {
+    $t = $s->anfrage('GET', 'absencelist.do', [], null, true);
+    $aus = [];
+    if (preg_match('~<select[^>]*name="absenceReasonId"[^>]*>(.*?)</select>~s', $t, $m)
+        && preg_match_all('~<option[^>]*value="(\d+)"[^>]*>\s*([^<]*)~', $m[1], $o, PREG_SET_ORDER)) {
+        foreach ($o as $x) {
+            $name = trim(html_entity_decode($x[2], ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+            if ((int)$x[1] > 0 && $name !== '') { $aus[] = ['id' => (int)$x[1], 'name' => $name]; }
+        }
+    }
+    return $aus;
+}
+
+function grund_setzen(Sitzung $s, int $ttid, int $sid, int $grund): void {
+    [, $vm, $a] = abwesenheit_von($s, $ttid, $sid);
+    if ($a === null) { throw new UntisFehler('Der Schüler ist in dieser Stunde nicht abwesend.'); }
+    if (!nur_diese_stunde($a, $vm['period'])) {
+        throw new UntisFehler('Für diesen Schüler gilt eine längere Abwesenheit. Bitte in WebUntis ändern.');
+    }
+    if ($grund !== -1 && !in_array($grund, array_column(gruende($s), 'id'), true)) {
+        throw new UntisFehler('Unbekannter Abwesenheitsgrund.');
+    }
+    abwesenheit_aendern($s, $ttid, $vm['period'], $a, (int)$a['endTime'], $grund);
+}
+
 // ---------- Auftrag ausführen ----------
 
 $aktion = (string)($auftrag['aktion'] ?? '');
@@ -730,7 +757,7 @@ $lsId = (int)($auftrag['lsId'] ?? 0);
 $ttid = (int)($auftrag['ttid'] ?? 0);
 const NOTEN_AKTIONEN = ['pruefen', 'kurse', 'schueler', 'matrix', 'eintragen'];
 const KB_AKTIONEN = ['stundenplan', 'stunde', 'abwesend', 'verspaetet', 'anwesend', 'kontrolliert', 'lehrstoff',
-                     'eintrag', 'eintrag_loeschen'];
+                     'eintrag', 'eintrag_loeschen', 'gruende', 'grund'];
 $s = null;
 try {
     if (!in_array($aktion, [...NOTEN_AKTIONEN, ...KB_AKTIONEN], true)) {
@@ -739,11 +766,11 @@ try {
     if (in_array($aktion, ['schueler', 'matrix', 'eintragen'], true) && $lsId <= 0) {
         antwort(['fehler' => 'Unterricht (lsId) fehlt.'], 400);
     }
-    if (in_array($aktion, KB_AKTIONEN, true) && $aktion !== 'stundenplan' && $ttid <= 0) {
+    if (in_array($aktion, KB_AKTIONEN, true) && !in_array($aktion, ['stundenplan', 'gruende'], true) && $ttid <= 0) {
         antwort(['fehler' => 'Stunde (ttid) fehlt.'], 400);
     }
     $sid = (int)($auftrag['studentId'] ?? 0);
-    if (in_array($aktion, ['abwesend', 'verspaetet', 'anwesend'], true) && $sid <= 0) {
+    if (in_array($aktion, ['abwesend', 'verspaetet', 'anwesend', 'grund'], true) && $sid <= 0) {
         antwort(['fehler' => 'Schüler (studentId) fehlt.'], 400);
     }
     $text = trim((string)($auftrag['text'] ?? ''));
@@ -769,6 +796,7 @@ try {
         })(),
         'stundenplan' => ['stunden' => stundenplan($s, (string)($auftrag['von'] ?? ''), (string)($auftrag['bis'] ?? ''))],
         'stunde' => stunde($s, $ttid),
+        'gruende' => ['gruende' => gruende($s)],
         default => (function () use ($s, $aktion, $ttid, $sid, $text, $auftrag) {
             match ($aktion) {
                 'abwesend' => abwesend($s, $ttid, $sid),
@@ -778,6 +806,7 @@ try {
                 'lehrstoff' => lehrstoff($s, $ttid, $text),
                 'eintrag' => eintrag($s, $ttid, (array)($auftrag['studentIds'] ?? []), $text),
                 'eintrag_loeschen' => eintrag_loeschen($s, $ttid, (int)($auftrag['eintragId'] ?? 0)),
+                'grund' => grund_setzen($s, $ttid, $sid, (int)($auftrag['grundId'] ?? 0)),
             };
             return stunde($s, $ttid);   // Kontrolle: frisch gelesen
         })(),
