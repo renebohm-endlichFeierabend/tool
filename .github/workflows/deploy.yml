@@ -1,8 +1,9 @@
-name: Notenbuch (LFSM-Fassung) auf GitHub Pages
+name: Notenbuch (LFSM-Fassung) auf GitHub Pages – abgeschaltet
 
+# Seit 2026-12-07 (Entscheidung bohm) wird die Schulfassung aus dem Repo unterricht-lfsm (Ordner lfsm-tools/,
+# Ablauf lfsm-tools.yml) gebaut und auf gh-pages dieses Repos gelegt. Dieses Repo ist nur noch die
+# Endlich-Feierabend-Fassung. Nur noch von Hand startbar, für den Notfall (überschreibt gh-pages!).
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:

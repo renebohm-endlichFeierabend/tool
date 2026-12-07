@@ -1,5 +1,8 @@
 # Feierabend-Notenbuch
 
+> **Seit 2026-12-07:** Die Schulfassung (LFSM) lebt im Repo `unterricht-lfsm`, Ordner `lfsm-tools/`, und wird von dort
+> auf `gh-pages` dieses Repos veröffentlicht. Dieses Repo ist nur noch die **Endlich-Feierabend-Fassung**.
+
 Noten, SoMi, Klassenarbeiten und Aufgaben für Lehrkräfte, als Web-App (PWA). Daten bleiben auf dem Gerät,
 Abgleich zwischen Geräten über das eigene OneDrive (Schulkonto), Kurse und Noten aus WebUntis.
 Bis 2026-12-04 lag der Code im Website-Repo (`renebohm-endlichFeierabend.github.io`, Ordner `tool/`);
