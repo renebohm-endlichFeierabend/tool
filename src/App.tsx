@@ -23,6 +23,9 @@ import DriveSyncSettings from './routes/Settings/DriveSync';
 import Kurse from './routes/Kurse';
 import { KURSE_AN } from './data/kurse';
 import Klassenlehrer from './routes/Klassenlehrer';
+import Stundenplan from './routes/Stundenplan/Stundenplan';
+import Stunde from './routes/Stundenplan/Stunde';
+import { KLASSENBUCH_AN } from './data/webuntisApi';
 
 function AppRoutes() {
   return (
@@ -30,6 +33,8 @@ function AppRoutes() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/klassenlehrer" element={<Klassenlehrer />} />
+        {KLASSENBUCH_AN && <Route path="/stundenplan" element={<Stundenplan />} />}
+        {KLASSENBUCH_AN && <Route path="/stundenplan/:ttid" element={<Stunde />} />}
         <Route path="/grades" element={<ClassesView />} />
         <Route path="/grades/import" element={<WebUntisImport />} />
         <Route path="/grades/webuntis-klassen" element={<WebUntisKlassen />} />

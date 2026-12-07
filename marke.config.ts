@@ -120,5 +120,7 @@ export function markeAusUmgebung(): Marke {
   const id = (process.env.MARKE || 'lfsm') as MarkeId;
   const m = MARKEN[id];
   if (!m) throw new Error(`Unbekannte MARKE="${process.env.MARKE}" (erlaubt: ${Object.keys(MARKEN).join(', ')})`);
+  // Nur für lokale Tests (z. B. Brücke gegen die WebUntis-Spielwiese): BRUECKE=http://127.0.0.1:8777/webuntis.php
+  if (process.env.BRUECKE) return { ...m, konfig: { ...m.konfig, webuntisBruecke: process.env.BRUECKE } };
   return m;
 }

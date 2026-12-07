@@ -1,4 +1,5 @@
-import { GraduationCap, CheckSquare, Settings, ChevronRight, Cloud, CalendarClock, Moon, Users, Sparkles } from 'lucide-react';
+import { GraduationCap, CheckSquare, Settings, ChevronRight, Cloud, CalendarClock, Moon, Users, Sparkles, CalendarDays } from 'lucide-react';
+import { KLASSENBUCH_AN } from '../data/webuntisApi';
 import { useNavigate } from 'react-router-dom';
 import { useMemo } from 'react';
 import { useStore } from '../data/store';
@@ -108,6 +109,15 @@ export default function Home() {
         onClick={() => navigate('/grades')}
         tour="noten"
       />
+      {KLASSENBUCH_AN && (
+        <ModuleCard
+          icon={<CalendarDays size={22} className="text-stone-700" />}
+          title="Stundenplan"
+          subtitle="Anwesenheit, Lehrstoff, Klassenbuch – live in WebUntis"
+          onClick={() => navigate('/stundenplan')}
+          tour="stundenplan"
+        />
+      )}
       <ModuleCard
         icon={<CalendarClock size={22} className="text-stone-700" />}
         title="Klassenarbeiten"

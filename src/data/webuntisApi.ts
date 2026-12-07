@@ -41,7 +41,7 @@ let zugang: { benutzer: string; passwort: string; server?: string; schule?: stri
 
 export const brauchtAnmeldung = () => !zugang;
 export const angemeldetAls = () => zugang?.benutzer ?? '';
-export function abmelden() { zugang = null; }
+export function abmelden() { zugang = null; kbAbmeldenLeeren(); }
 
 async function bruecke<T>(auftrag: Record<string, unknown>): Promise<T> {
   if (!zugang) throw new Error('Bitte zuerst bei WebUntis anmelden.');
@@ -103,3 +103,64 @@ export interface WuMatrix {
   pruefungen: WuPruefung[];
   schueler: { id: number; name: string; noten: { examId: number; note: string; datum: string; art: string }[] }[];
 }
+
+// ---------- Stundenplan und Klassenbuch (seit 2026-12-07, nur LFSM-Brücke) ----------
+// Alles wird live aus WebUntis gelesen und sofort dorthin geschrieben; auf dem Gerät bleibt nichts
+// (nur ein Zwischenspeicher im Arbeitsspeicher dieses Tabs, damit „Zurück“ nicht neu lädt).
+
+export interface WuStundeKurz {
+  ttid: number; datum: string; beginn: string; ende: string; art: string; status: string;
+  klassen: string; fach: string; raum: string; info: string; text: string;
+}
+export interface WuAbwesenheit {
+  id: number; studentId: number; name: string; vonDatum: string; bisDatum: string; von: string; bis: string;
+  grund: string; text: string; entschuldigt: boolean; status: string; nurDieseStunde: boolean;
+}
+export interface WuKbSchueler { id: number; name: string; vorname: string; nachname: string; klasse: string; abwesend: boolean; befreit: boolean }
+export interface WuEintrag { id: number; schueler: string; fach: string; lehrkraft: string; text: string }
+export interface WuStunde {
+  ttid: number; datum: string; beginn: string; ende: string; fach: string; klassen: string; lsId: number;
+  darfAbwesenheit: boolean; darfEintrag: boolean; kontrolliert: boolean; kontrolleMoeglich: boolean;
+  schueler: WuKbSchueler[]; abwesenheiten: WuAbwesenheit[]; lehrstoff: string; eintraege: WuEintrag[];
+}
+
+export const KLASSENBUCH_AN = __MARKE__ === 'lfsm';
+
+const planCache = new Map<string, WuStundeKurz[]>();
+const stundenCache = new Map<number, WuStunde>();
+export const gemerkteStunde = (ttid: number) => stundenCache.get(ttid);
+export const gemerkterPlan = (von: string) => planCache.get(von);
+
+export async function wuStundenplan(von: string, bis: string): Promise<WuStundeKurz[]> {
+  const j = await bruecke<{ stunden: WuStundeKurz[] }>({ aktion: 'stundenplan', von, bis });
+  planCache.set(von, j.stunden);
+  return j.stunden;
+}
+
+async function kb(auftrag: Record<string, unknown>): Promise<WuStunde> {
+  const st = await bruecke<WuStunde>(auftrag);
+  stundenCache.set(st.ttid, st);
+  return st;
+}
+
+// Schreibaufträge einer Lehrkraft nacheinander, damit sich die Kontrolle nach dem Schreiben nicht überholt.
+let kette: Promise<unknown> = Promise.resolve();
+function nacheinander<T>(f: () => Promise<T>): Promise<T> {
+  const p = kette.then(f, f);
+  kette = p.catch(() => undefined);
+  return p;
+}
+
+export const wuStunde = (ttid: number) => kb({ aktion: 'stunde', ttid });
+export const wuAbwesend = (ttid: number, studentId: number) => nacheinander(() => kb({ aktion: 'abwesend', ttid, studentId }));
+export const wuVerspaetet = (ttid: number, studentId: number, minuten: number) =>
+  nacheinander(() => kb({ aktion: 'verspaetet', ttid, studentId, minuten }));
+export const wuAnwesend = (ttid: number, studentId: number) => nacheinander(() => kb({ aktion: 'anwesend', ttid, studentId }));
+export const wuKontrolliert = (ttid: number) => nacheinander(() => kb({ aktion: 'kontrolliert', ttid }));
+export const wuLehrstoff = (ttid: number, text: string) => nacheinander(() => kb({ aktion: 'lehrstoff', ttid, text }));
+export const wuEintrag = (ttid: number, studentIds: number[], text: string) =>
+  nacheinander(() => kb({ aktion: 'eintrag', ttid, studentIds, text }));
+export const wuEintragLoeschen = (ttid: number, eintragId: number) =>
+  nacheinander(() => kb({ aktion: 'eintrag_loeschen', ttid, eintragId }));
+
+export function kbAbmeldenLeeren() { planCache.clear(); stundenCache.clear(); }
