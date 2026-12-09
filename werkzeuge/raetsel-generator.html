@@ -2058,7 +2058,7 @@ const ARTEN = [
   { id:'logik', name:'Logikrätsel', gruppe:'Denksport ohne Wortliste',
     kurz:'Zuordnen mit dem kleinsten Hinweissatz', titel:'Logikrätsel', brauchtWorte:true,
     eingabe:{ label:'Kategorien, je eine Zeile',
-      hinweis:'Schema <b>Name = Wert, Wert, Wert</b>. Mindestens zwei Kategorien, überall gleich viele Werte, drei bis fünf.',
+      hinweis:'Schema <b>Name = Wert, Wert, Wert</b>. Mindestens zwei Kategorien, überall gleich viele Werte, drei bis fünf. Keine Namen aus der Klasse verwenden.',
       platzhalter:'Name = Anna, Ben, Clara, Dora\nFarbe = rot, blau, grün, gelb\nTier = Hund, Katze, Vogel, Fisch' },
     mini:'<g class="mini-r">' + [0,1,2,3].map(r => [0,1,2].map(c => `<rect x="${1+c*16}" y="${1+r*6}" width="16" height="6"/>`).join('')).join('') + '</g><circle class="mini-f" cx="9" cy="10" r="1.8"/><circle class="mini-f" cx="25" cy="16" r="1.8"/><circle class="mini-f" cx="41" cy="4" r="1.8"/><circle class="mini-f" cx="9" cy="22" r="1.8"/>' },
   { id:'nono', name:'Nonogramm', gruppe:'Denksport ohne Wortliste',
@@ -3958,6 +3958,7 @@ function runSelfTests(){
       makeLogik(parseKategorien('A = 1, 2\nB = x, y').kategorien, 'L1').ok === false);
     const zuGross = makeLogik(parseKategorien('A = 1,2,3,4,5\nB = a,b,c,d,e\nC = f,g,h,i,j\nD = k,l,m,n,o\nE = p,q,r,s,t').kategorien, 'L1');
     t('zu große Rätsel werden mit Begründung abgelehnt', zuGross.ok === false && zuGross.grund.indexOf('Möglichkeiten') >= 0);
+    t('Feldhinweis: keine Namen aus der Klasse (B9)', EINGABE_TEXT.logik.hinweis.indexOf('Keine Namen aus der Klasse verwenden.') >= 0);
   });
 
   grp('Logikrätsel — Hinweissatz ist eindeutig UND minimal', t => {
